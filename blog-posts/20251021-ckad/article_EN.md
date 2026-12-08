@@ -252,7 +252,7 @@ node-monitor-nd7m2   1/1     Running   0          34s   192.168.1.7   node01    
 **CronJobs** are used for scheduled or periodic tasks. They create temporary Job objects at defined times to execute specific operations — for instance, backups, cleanup scripts, or data synchronization tasks. Unlike Deployments or DaemonSets, CronJobs are not designed for continuously running services; they execute once per schedule and terminate upon completion.
 
 ```bash
-k create cronjob my-job --image=busybox:1.37 --schedule="*/2 * * * *"  -- date > manifests/03-cronjob.yaml
+k create cronjob my-job --image=busybox:1.37 --schedule="*/2 * * * *" -o=yaml --dry-run=client -- date > manifests/03-cronjob.yaml
 ```
 
 ```yaml
@@ -317,6 +317,17 @@ Jobs can be suspended by setting the property `suspend` to `true`:
 spec:
   suspend: true
 ```
+
+If the cluster is down for a while (or the CronJob stays suspended), some scheduled runs are missed. When the controller is back, it starts at most one Job for the most recent missed run. Without a deadline, however, if more than 100 runs were missed, it starts no Job at all and logs an error. Two properties keep this under control:
+
+```yaml
+spec:
+  schedule: "*/2 * * * *"
+  startingDeadlineSeconds: 60   # skip a run that is more than 60s late
+  concurrencyPolicy: Forbid     # skip a run while the previous Job is still running
+```
+
+`startingDeadlineSeconds` limits how late a Job may start, and the controller only counts missed runs within that window. `concurrencyPolicy` accepts `Allow` (the default), `Forbid` or `Replace` (stop the running Job and start the new one).
 
 ## 🏁 Wrapping Up: What We’ve Covered
 
