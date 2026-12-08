@@ -84,6 +84,7 @@ src/
 ├── app/
 │   ├── main.py
 │   └── metadata.json
+├── .dockerignore
 ├── pyproject.toml
 └── Dockerfile
 ```
@@ -93,16 +94,17 @@ The `metadata.json` file is a placeholder for a file that, in a real-world scena
 As our package manager, we’ll use uv instead of pip.
 
 ```bash
-pip install uv
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source $HOME/.local/bin/env
 uv --version
 ```
 
 Initialize the project:
 
 ```bash
-mkdir src && cd src
-mkdir app
-uv init
+mkdir -p src/app
+cd src
+uv init --no-package
 uv add fastapi uvicorn
 uv lock
 ```
@@ -220,34 +222,39 @@ Now let’s create the **Dockerfile** — a text file containing the instruction
 FROM python:3.12-slim
 WORKDIR /app
 
-# Install uv
-RUN python -m pip install --no-cache-dir uv
+# Install uv 0.13.13
+COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /usr/local/bin/uv
+
+# Set environment variables to compile bytecode and copy linked libraries
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
 
 # Copy project definition and lock file
-COPY pyproject.toml uv.lock ./
-RUN python -m uv sync --no-dev
+COPY --chmod=644 pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-install-project
 
 # Copy application
-COPY app/ .
+COPY --chmod=755 app/ .
 
 # Create non-root user
 RUN useradd -m appuser
 USER appuser
 
+# Set environment variables for uv virtual environment and expose port
+ENV PATH="/app/.venv/bin:$PATH" \
+    UVICORN_PORT=5000
 EXPOSE 5000
 
-# Default environment (can be overridden)
-ENV UVICORN_PORT=5000
-
 # Start API inside uv virtual environment
-CMD ["uv", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5000"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5000"]
 ```
 > A **container image** is an executable, immutable package that includes everything needed to run an application consistently across different environments.
 
 Build the container image:
 
 ```bash
-docker build -t fastapi:v1 .
+docker buildx build -t fastapi:v1 .
 ```
 
 Then, run it to verify that it works:
@@ -336,7 +343,7 @@ Apply the manifest:
 k apply -f manifests/01-fastapi.yaml
 ```
 
-The deployment should create two ReplicaSets, and these should create two Pods. Verify that all Pods reach the Running state:
+The deployment should create one ReplicaSet, which in turn creates one Pod. Verify that the Pod reaches the Running state:
 
 ```bash
 k get deploy,rs -o=wide -l=app=fastapi
@@ -346,35 +353,35 @@ k get pod -o=wide -l=app=fastapi --watch
 To test whether our API service works, let’s expose port `5000` using a ClusterIP service:
 
 ```bash
-k expose deploy fastapi
+k expose deploy fastapi -l=app=fastapi
 ```
 
-Take note of the service IP:
+> A **Service** is an abstraction that exposes a set of Pods, selected by their labels, behind a stable name. A ClusterIP Service works at Layer 4 (TCP/UDP): it forwards connections to the Pods' endpoints without looking at the HTTP traffic. Pods can be recreated and change IP at any time, but the Service name (`fastapi.default.svc.cluster.local` here) stays the same, so clients never need to know the Pods' IPs.
+
+If everything is working correctly, you should see the service’s endpoints:
 
 ```bash
-k get svc -o=wide -l=app=fastapi
+k describe svc -l=app=fastapi | grep Endpoints
 ```
-
-🧠 Note:
-When configured to use iptables, kube-proxy performs pseudo-random round-robin endpoint selection. With two backend Pods, the Pod responding to any given request is effectively random — but across many requests, the distribution should be roughly 50/50.
 
 Now, open a temporary Pod and try reaching an endpoint, for example `/health`:
 
 ```bash
 k run -it --rm --image=alpine -- sh
 apk add curl
-curl <service-ip>:5000/health
+curl fastapi.default.svc.cluster.local:5000/health
 exit
 ```
 
 Expected output:
 
 ```bash
-/ # curl 192.168.1.4:5000/health
+/ # curl fastapi.default.svc.cluster.local:5000/health
 {"status":"ok"}/ #
 Session ended, resume using 'kubectl attach sh -c sh -i -t' command when the pod is running
 pod "sh" deleted
 ```
+
 ## 🏁 Wrapping Up: What We’ve Covered
 
 In this article we reviewed the full lifecycle of building, running and publishing a container image for a simple API service. Key takeaways:
