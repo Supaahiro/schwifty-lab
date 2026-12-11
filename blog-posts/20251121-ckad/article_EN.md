@@ -206,6 +206,7 @@ spec:
   ports:
     - port: 80
       targetPort: 80
+      protocol: TCP
 ```
 
 Apply it:
@@ -242,6 +243,8 @@ We’ll create two Deployments:
 
 Both will be selected by the same Service, allowing traffic distribution to follow replica proportions.
 
+To tell which version answered a request, each Pod serves its own `version` label as the page content. Instead of another ConfigMap, we use a `downwardAPI` volume: it is declared inline in the Pod spec and exposes Pod metadata as files. Here, the value of the `version` label becomes `index.html`.
+
 This is the manifest for the stable version:
 
 ```yaml
@@ -254,16 +257,29 @@ spec:
   selector:
     matchLabels:
       app: canary-demo
+      version: stable
   template:
     metadata:
       labels:
         app: canary-demo
         version: stable
     spec:
+      volumes:
+        - name: html
+          downwardAPI:
+            items:
+              - path: index.html
+                fieldRef:
+                  fieldPath: metadata.labels['version']
       containers:
         - name: app
           image: nginx:1.29.3-perl
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
 ```
+
+The Deployment selector includes `version: stable`, so it does not overlap with the canary Deployment's selector. The Service, instead, selects only `app: canary-demo` to reach both.
 
 Apply it:
 
@@ -290,12 +306,19 @@ spec:
         app: canary-demo
         version: canary
     spec:
+      volumes:
+        - name: html
+          downwardAPI:
+            items:
+              - path: index.html
+                fieldRef:
+                  fieldPath: metadata.labels['version']
       containers:
         - name: app
           image: nginx:1.29.3-perl
-          env:
-            - name: CANARY
-              value: "true"
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
 ```
 
 Apply it:
@@ -317,6 +340,7 @@ spec:
   ports:
     - port: 80
       targetPort: 80
+      protocol: TCP
 ```
 
 Apply it:
@@ -325,25 +349,36 @@ Apply it:
 k apply -f manifests/06-service.yaml
 ```
 
-Now, let's test traffic distribution:
+Now, let's test traffic distribution. A single temporary Pod sends 50 requests and counts the answers by version:
 
 ```bash
-for i in {1..20}; do
-  k run -it --rm --image=curlimages/curl --restart=Never curl canary-svc
-done
+k run curl -it --rm --image=curlimages/curl --restart=Never --command -- \
+  sh -c 'for i in $(seq 1 50); do curl -s -w "\n" canary-svc; done | sort | uniq -c'
 ```
+
+The `-w "\n"` option adds a newline after each response, because the label value written by the downward API has none.
 
 We do expect to see:
 -   Most responses hit **stable-app** (4 replicas).
 -   Some responses hit **canary-app** (1 replica).
+
+```bash
+     11 canary
+     39 stable
+```
+
+The exact numbers change on each run, but they stay close to the 4:1 replica ratio.
 
 This simulates a real canary rollout: the new version receives a small amount of traffic for validation.
 
 If everything looks good with the canary, we can promote it by scaling up the canary and scaling down the stable:
 
 ```bash
+k scale deploy/canary-app --replicas=4
 k scale deploy/stable-app --replicas=0
 ```
+
+Running the test again, all responses now come from `canary`.
 
 You’ve completed a manual canary promotion using Kubernetes-native mechanisms only.
 
