@@ -7,15 +7,26 @@ spec:
   selector:
     matchLabels:
       app: canary-demo
+      version: stable
   template:
     metadata:
       labels:
         app: canary-demo
         version: stable
     spec:
+      volumes:
+        - name: html
+          downwardAPI:
+            items:
+              - path: index.html
+                fieldRef:
+                  fieldPath: metadata.labels['version']
       containers:
         - name: app
           image: nginx:1.29.3-perl
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
           resources:
             limits:
               memory: 128Mi

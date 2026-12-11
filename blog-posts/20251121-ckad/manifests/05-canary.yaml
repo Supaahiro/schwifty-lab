@@ -14,12 +14,19 @@ spec:
         app: canary-demo
         version: canary
     spec:
+      volumes:
+        - name: html
+          downwardAPI:
+            items:
+              - path: index.html
+                fieldRef:
+                  fieldPath: metadata.labels['version']
       containers:
         - name: app
           image: nginx:1.29.3-perl
-          env:
-            - name: CANARY
-              value: "true"
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
           resources:
             limits:
               memory: 128Mi
