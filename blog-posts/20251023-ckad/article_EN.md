@@ -87,6 +87,7 @@ spec:
     volumeMounts:
     - name: shared-data
       mountPath: /data
+      readOnly: true
   volumes:
   - name: shared-data
     emptyDir: {}
