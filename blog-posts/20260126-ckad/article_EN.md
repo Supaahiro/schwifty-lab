@@ -86,9 +86,11 @@ Kubernetes follows a well-defined [deprecation policy](https://kubernetes.io/doc
 3. **Removal**: After the grace period, the API version is removed and will no longer work
 
 For example, when Kubernetes 1.22 was released, several beta APIs that had been deprecated were removed, including:
-- `extensions/v1beta1` and `apps/v1beta1` for Deployments, DaemonSets, ReplicaSets
-- `networking.k8s.io/v1beta1` for Ingress
-- `policy/v1beta1` for PodSecurityPolicy
+- `extensions/v1beta1` and `networking.k8s.io/v1beta1` for Ingress
+- `apiextensions.k8s.io/v1beta1` for CustomResourceDefinitions
+- `admissionregistration.k8s.io/v1beta1` for admission webhooks
+
+Other well-known removals happened in other releases: 1.16 removed `extensions/v1beta1`, `apps/v1beta1` and `apps/v1beta2` for Deployments, DaemonSets and ReplicaSets, and 1.25 removed `policy/v1beta1` (PodSecurityPolicy, together with the PodDisruptionBudget version used below).
 
 ## Hands-On Challenge: Identifying and Migrating Deprecated APIs
 
@@ -228,56 +230,55 @@ This time, you'll see an error:
 Error from server (NotFound): error when creating "manifests/01-pdb-old.yaml": the server could not find the requested resource
 ```
 
-The API version `policy/v1beta1` no longer exists in Kubernetes 1.25! This is what happens when deprecated APIs are removed. Any existing resources using the old API version are automatically migrated by Kubernetes, but you cannot create new resources or update existing ones using the old API.
+The API version `policy/v1beta1` no longer exists in Kubernetes 1.25! This is what happens when deprecated APIs are removed. Existing objects are not affected: an object is stored once and can be read and written through any API version the server still serves, so the PodDisruptionBudget created earlier is now served as `policy/v1`. What stops working is every request that uses the old version, such as creating or applying a manifest with `policy/v1beta1`.
 
 #### Understanding Version Skew and Beta API Lifecycle
 
-To fully grasp why Beta APIs must be supported for at least 3 releases after deprecation, we need to understand Kubernetes' **version skew policy**. This is defined in **Rule #4a** of the [API deprecation policy](https://kubernetes.io/docs/reference/using-api/deprecation-policy/#deprecating-parts-of-the-api):
+To fully grasp why Beta APIs must be supported for at least 3 releases after deprecation, we need two pieces: the [API deprecation policy](https://kubernetes.io/docs/reference/using-api/deprecation-policy/#deprecating-parts-of-the-api) and the [version skew policy](https://kubernetes.io/releases/version-skew-policy/). In the deprecation policy, **Rule #2** sets how long a deprecated version must still be served, and **Rule #4a** limits how long a version can stay in beta:
 
 - **GA API** versions may be marked as deprecated, but must not be removed within a major version of Kubernetes
 - **Beta API** versions are deprecated no more than 9 months or 3 minor releases after introduction (whichever is longer), and are no longer served 9 months or 3 minor releases after deprecation (whichever is longer)
 - **Alpha API** versions may be removed in any release without prior deprecation notice
 
-**What is the "2 minor version skew"?**
+**What is the version skew?**
 
-Kubernetes officially supports a maximum skew of **2 minor versions** between:
-- Control plane
-- Kubelet
-- Client / API consumer (kubectl)
+The version skew policy sets how far apart the versions of the components can be:
+- Kubelet: up to **3 minor versions** older than the API server since v1.28 (2 before), never newer
+- kubectl: one minor version older or newer than the API server
 
-For example, if your control plane is running **1.25**, the supported client/kubelet versions are **1.23–1.25**.
+For example, with the control plane at **1.31**, the supported kubelets are **1.28–1.31** and the supported kubectl versions are **1.30–1.32**. With the control plane at 1.25, when the kubelet limit was still 2, the kubelets could be **1.23–1.25**.
 
-> 👉 **Important**: This means "2 releases" refers to 2 **minor** versions, not major versions.
+> 👉 **Important**: The skew is counted in **minor** versions, not major versions.
 
 Let's work through a concrete example to understand this better. Suppose a Beta API is introduced in Kubernetes 1.25:
 
 **1️⃣ Introduction**
 - **v1.25** → Beta API becomes available
 
-**2️⃣ Deprecation (after ≥ 3 minor releases)**
-- Not before **v1.28**:
+**2️⃣ Deprecation (within 3 minor releases, Rule #4a)**
+- By **v1.28** at the latest (it can happen earlier):
   - 1.26 (release 1)
   - 1.27 (release 2)
-  - 1.28 (release 3) ← earliest deprecation point
+  - 1.28 (release 3) ← latest deprecation point
 
-**3️⃣ Removal (after ≥ another 3 minor releases from deprecation)**
+**3️⃣ Removal (at least 3 minor releases after deprecation, Rule #2)**
 - Not before **v1.31**:
   - 1.29 (release 1)
   - 1.30 (release 2)
   - 1.31 (release 3) ← earliest removal point
 
-**Where does the 2-minor version skew come in?**
+**Where does the version skew come in?**
 
 Imagine this perfectly supported scenario:
 - **Control plane**: v1.31
-- **Client / workload**: v1.29
-- **Difference**: 2 minor versions ✅
+- **Kubelet**: v1.29
+- **Difference**: 2 minor versions ✅ (within the 3 allowed)
 
-Even though the control plane is at v1.31 (where the Beta API is being removed), a client running v1.29 would still be compatible because:
+Even though the control plane is at v1.31 (where the Beta API is being removed), a kubelet running v1.29 would still be compatible because:
 - The Beta API was introduced in v1.25
 - It was deprecated in v1.28
 - It's only removed in v1.31
-- A client at v1.29 (which is v1.31 - 2) would have had time to migrate to the new API version during the deprecation window
+- A kubelet at v1.29 (which is v1.31 - 2) was released after the deprecation, so it had time to move to the new API version during the deprecation window
 
 This is why the "3 release minimum after deprecation" rule ensures that no supported client loses access to an API unexpectedly during a cluster upgrade within the supported version skew.
 
@@ -285,7 +286,7 @@ This is why the "3 release minimum after deprecation" rule ensures that no suppo
 
 ### Step 5: Migrating to Current API Versions
 
-The existing PodDisruptionBudget resource was automatically migrated by Kubernetes during the upgrade.
+The existing PodDisruptionBudget wasn't converted by the upgrade: the API server stores it once and now serves it through `policy/v1`, the version it still knows.
 
 You can verify this by checking the resource:
 
@@ -330,11 +331,14 @@ For our PodDisruptionBudget example, the deprecation guide clearly shows that `p
 
 To identify resources in your cluster using deprecated APIs, you can:
 
-1. **Check specific resource types**:
+1. **Check your manifests and the last applied configuration**: `kubectl get` returns objects in the version you ask for (by default the preferred one), so `k get pdb -A -o json | grep apiVersion` never shows a deprecated version. Search the files you apply instead, and the `kubectl.kubernetes.io/last-applied-configuration` annotation, which keeps each manifest as it was applied:
 
 ```bash
-   get pdb -A -o json | grep -i apiVersion
+grep -rn "apiVersion: policy/v1beta1" manifests/
+k get pdb -A -o jsonpath='{range .items[*]}{.metadata.annotations.kubectl\.kubernetes\.io/last-applied-configuration}{"\n"}{end}' | grep -o '"apiVersion":"[^"]*"'
 ```
+
+   Requests that use a deprecated version also get a `Warning:` line in the kubectl output.
 
 2. **Use third-party tools** like [Pluto](https://github.com/FairwindsOps/pluto) or [kubent (Kube No Trouble)](https://github.com/doitintl/kube-no-trouble):
 
