@@ -81,6 +81,8 @@ spec:
                 flightNumber:
                   type: string
                   pattern: "^[A-Z]{2}[0-9]{2,4}$"
+                origin: { type: string }
+                destination: { type: string }
                 departureDate: { type: string, format: date }
                 seatClass:
                   type: string
@@ -96,7 +98,7 @@ spec:
                 bookingReference: { type: string }
 ```
 
-The full file also declares `additionalPrinterColumns` (what `k get fb` shows as table columns — you'll see them in Step 3) and a couple more optional `status`/`spec` fields; nothing that changes the concepts below.
+The full file also declares `additionalPrinterColumns` (what `k get fb` shows as table columns — you'll see them in Step 3) field descriptions, `required: [spec]` at the top level, and two more optional `status` fields (`message`, `processedAt`); nothing that changes the concepts below. Every field the objects use must be in the schema: the API server drops unknown fields (pruning), so a `FlightBooking` with `origin` and `destination` would lose them with a schema that doesn't declare them.
 
 A few details worth calling out, since they map directly to CKAD-style questions:
 
