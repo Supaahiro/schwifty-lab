@@ -23,6 +23,7 @@ spec:
     volumeMounts:
     - name: shared-data
       mountPath: /data
+      readOnly: true
     resources:
       limits:
         memory: 64Mi
