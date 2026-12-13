@@ -75,7 +75,7 @@ Clone the lab repository and navigate to this article's folder:
 
 ```bash
 git clone https://github.com/SupaaHiro/schwifty-lab.git
-cd schwifty-lab/blog-posts/20261231-ckad
+cd schwifty-lab/blog-posts/20260131-ckad
 ```
 
 ## Understanding Kubernetes Built-in CLI Monitoring Tools
@@ -662,31 +662,31 @@ This shows:
 **View pod resource usage:**
 
 ```bash
-k get po
+k top po
 ```
 
 **Filter by labels:**
 
 ```bash
-k get po -l app=resource-demo
+k top po -l app=resource-demo
 ```
 
 **Sort by CPU usage:**
 
 ```bash
-k get po --sort-by=cpu
+k top po --sort-by=cpu
 ```
 
 **Sort by memory usage:**
 
 ```bash
-k get po --sort-by=memory
+k top po --sort-by=memory
 ```
 
 **Show resource usage for all containers:**
 
 ```bash
-k get po --containers
+k top po --containers
 ```
 
 **Compare actual usage with requests and limits:**

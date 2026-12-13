@@ -92,25 +92,26 @@ Se hai scelto di modificare i file manualmente, procedi come segue:
 
 - Sostituisci il contenuto di `templates/deployment.yaml` con il seguente:
 
+{% raw %}
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: { { include "my-nginx-app.fullname" . } }
+  name: {{ include "my-nginx-app.fullname" . }}
 spec:
-  replicas: { { .Values.replicaCount } }
+  replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      app: { { include "my-nginx-app.name" . } }
+      app: {{ include "my-nginx-app.name" . }}
   template:
     metadata:
       labels:
-        app: { { include "my-nginx-app.name" . } }
+        app: {{ include "my-nginx-app.name" . }}
     spec:
       containers:
         - name: nginx
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: { { .Values.image.pullPolicy } }
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - containerPort: 80
           resources:
@@ -121,27 +122,31 @@ spec:
               memory: 64Mi
               cpu: 50m
 ```
+{% endraw %}
 
 > I file presenti nella cartella templates/ non sono semplici manifesti YAML statici. Helm utilizza infatti Go Templating, un sistema di template che permette di inserire espressioni dinamiche all’interno dei file YAML.
 
 - Sostituisci il contenuto di `templates/service.yaml` con il seguente:
 
+{% raw %}
 ```yaml
 apiVersion: v1
 kind: Service
 metadata:
-  name: { { include "my-nginx-app.fullname" . } }
+  name: {{ include "my-nginx-app.fullname" . }}
 spec:
   type: ClusterIP
   selector:
-    app: { { include "my-nginx-app.name" . } }
+    app: {{ include "my-nginx-app.name" . }}
   ports:
     - port: 80
       targetPort: 80
 ```
+{% endraw %}
 
 - Sostituisci il contenuto di `NOTES.txt` con il seguente:
 
+{% raw %}
 ```text
 Nginx has been successfully installed 🎉
 
@@ -179,6 +184,7 @@ If the Service is exposed via Ingress:
   kubectl get ingress -n {{ .Release.Namespace }}
   # Then access using the configured host name.
 ```
+{% endraw %}
 
 - Per finire, sostituisci il contenuto di `values.yaml` con il seguente:
 

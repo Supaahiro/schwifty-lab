@@ -21,7 +21,7 @@ metadata:
   name: nginx-prod
   namespace: production
 spec:
-  replicas: 2
+  replicas: 5
   selector:
     matchLabels:
       app: nginx

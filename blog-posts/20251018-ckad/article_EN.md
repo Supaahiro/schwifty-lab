@@ -23,13 +23,13 @@ You can start from the beginning of the series here: [*CKAD Preparation — What
 ## Prerequisites
 
 ⚠️ Important:
-Verify that your Kubernetes cluster is configured with a CNI plugin that implements NetworkPolicy. Without such support, any defined policies will be silently ignored. I ran some local tests with Kubernetes on Docker Desktop and with minikube, but neither supports them natively. In the end I opted for a temporary environment using one of the [KillerCoda Kubernetes Playgrounds](https://killercoda.com/playgrounds/course/kubernetes-playgrounds)
+Verify that your Kubernetes cluster is configured with a CNI plugin that implements NetworkPolicy. Without such support, any defined policies will be silently ignored. I ran some local tests with Kubernetes on Docker Desktop and with minikube, but neither enforces them with its default network setup (minikube does when started with a CNI that implements them, for example `minikube start --cni=calico`). In the end I opted for a temporary environment using one of the [KillerCoda Kubernetes Playgrounds](https://killercoda.com/playgrounds/course/kubernetes-playgrounds)
 
 ## Getting the Resources
 
 All manifests and examples mentioned in this post are available in the following repository:
 
-```yaml
+```bash
 git clone https://github.com/SupaaHiro/schwifty-lab.git
 cd schwifty-lab/blog-posts/20251018-ckad
 ```

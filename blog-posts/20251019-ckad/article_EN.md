@@ -100,19 +100,20 @@ graph TD
   User --> APIServer
 
   APIServer --> etcd
-  APIServer --> Scheduler
-  APIServer --> ControllerManager
 
-  Scheduler --> Kubelet
-  ControllerManager --> Kubelet
+  Scheduler -- watch / bind --> APIServer
+  ControllerManager -- watch / update --> APIServer
+  Kubelet -- watch / report status --> APIServer
+  KubeProxy -- watch Services --> APIServer
 
-  APIServer --> Kubelet
-  Kubelet --> Pod
   Kubelet --> ContainerRuntime
-  KubeProxy --> Pod
+  ContainerRuntime --> Pod
+  KubeProxy -- forwarding rules --> Pod
 ```
 
-Please note that the control plane can also run on a worker node. In these cases, these nodes are usually "tainted", meaning they only run the control plane components and not regular workloads.
+The scheduler, the controllers, the kubelet and kube-proxy don't talk to each other: each of them watches the API server for changes and writes its results back to it. Only the API server talks to etcd.
+
+Please note that control plane nodes are nodes too, with their own kubelet. They are usually "tainted" (`node-role.kubernetes.io/control-plane:NoSchedule`), so the scheduler doesn't place regular workloads on them; in small clusters the taint can be removed to use them as workers as well.
 
 ## 🖥️ What Is a Node in Kubernetes?
 
@@ -123,7 +124,7 @@ A cluster typically has multiple nodes, and Kubernetes distributes Pods across t
 Every node includes:
 - kubelet: The agent that communicates with the control plane and manages Pods on the node.
 - container runtime: The software that actually runs containers (e.g., containerd, CRI-O).
-- kube-proxy: Handles network routing and service discovery for Pods.
+- kube-proxy: Programs the rules that forward Service traffic to the backend Pods. Service discovery itself is done by DNS (CoreDNS).
 
 These components work together to ensure that containers are started, monitored, and connected properly.
 
@@ -169,10 +170,12 @@ Let’s now look at kube-proxy, the key component responsible for managing netwo
 
 kube-proxy runs on every node in the cluster—typically as a DaemonSet, meaning one Pod per node. Its main job is to implement Kubernetes’ service networking logic, ensuring that traffic reaches the correct backend Pods.
 
-Depending on the mode in use, kube-proxy modifies the kernel’s routing table to redirect traffic. It supports three modes:
-- iptables (default): Creates iptables rules for each Service and its endpoints. The kernel handles routing directly, without needing a persistent user-space process.
-- ipvs: Uses the Linux IP Virtual Server (IPVS) for more efficient load balancing. Requires the ip_vs kernel module and is ideal for large clusters.
-- userspace: An older, deprecated mode where kube-proxy manually forwards traffic. It has been replaced by iptables and ipvs.
+kube-proxy doesn't change the kernel’s routing table: depending on the mode in use, it programs packet-forwarding (DNAT) rules in the kernel. On Linux it supports these modes:
+- iptables (default): Creates iptables rules for each Service and its endpoints. The kernel forwards the packets directly, without needing a persistent user-space process.
+- nftables: Uses nftables instead of iptables, and scales better with many Services. Generally available since v1.33.
+- ipvs: Uses the Linux IP Virtual Server (IPVS) for load balancing. Requires the ip_vs kernel module. Deprecated since v1.35; nftables is the recommended replacement.
+
+The old userspace mode, where kube-proxy forwarded the traffic itself, was removed in v1.26.
 
 In iptables mode, kube-proxy programs kernel DNAT rules to distribute traffic across backend Pods in a pseudo-random (effectively round-robin) fashion. Each new TCP connection is pinned to a selected Pod, ensuring consistent routing for the duration of the connection.
 
@@ -186,7 +189,7 @@ There are several types of Services:
 - ClusterIP (default): Creates an internal virtual IP accessible only within the cluster.
 - NodePort: Exposes the Service on a static port (30000–32767) of each node.
 - LoadBalancer: Delegates the creation of an external load balancer to the cloud or on-prem provider (e.g., MetalLB).
-- ExternalName: Maps the Service to an external DNS name.
+- ExternalName: Maps the Service to an external DNS name (a CNAME record; no proxying and no ClusterIP).
 - Headless Service: Does not create a ClusterIP (clusterIP: None), allowing DNS to return the IPs of individual Pods.
 
 Here's a quick recap:
@@ -199,7 +202,7 @@ Here's a quick recap:
 | ExternalName | DNS mapping to external service | ❌ | ❌ | Referencing external services by DNS |
 | Headless | Direct Pod endpoints (no ClusterIP) | ❌ | ❌ | StatefulSets, distributed databases, custom service discovery |
 
-Note: LoadBalancer and ExternalName may require external components like MetalLB to function in bare-metal environments.
+Note: on bare metal, LoadBalancer requires an external component like MetalLB, otherwise the external IP stays `<pending>`. ExternalName is only a DNS record and needs nothing else.
 
 ## 🛣️ Introducing the CNI
 
@@ -212,7 +215,7 @@ Popular CNI plugins like Calico, Cilium, or Flannel can:
 - Create routing between nodes for cross-node Pod communication
 - Enforce network policies (e.g., firewall rules, namespace isolation)
 
-Without a CNI plugin, Pods would only be able to communicate within the same node—making Kubernetes unusable in multi-node setups.
+Without a CNI plugin, Pods can't start at all: the node stays `NotReady`, and the kubelet can't create the Pods' network (their sandbox).
 
 In summary: kube-proxy decides where traffic should go, CNI ensures it can get there.
 
@@ -264,10 +267,10 @@ Once a Node is selected, the scheduler updates the Pod’s specification with th
 The kube-controller-manager runs a set of controllers that continuously monitor the cluster and ensure its actual state matches the desired state defined in your manifests.
 
 - Each controller handles a specific task, such as:
-- ReplicationController: Ensures the correct number of Pod replicas
+- ReplicaSet controller: Ensures the correct number of Pod replicas
 - NodeController: Monitors node health and availability
 - JobController: Manages Job execution and completion
-- EndpointController: Updates Service endpoints
+- EndpointSlice controller: Updates the EndpointSlices that list each Service’s backend Pods
 
 These controllers operate in loops, watching the API server for changes and taking action to reconcile differences.
 
@@ -281,9 +284,9 @@ What Does It Do?
 - Validates requests: Ensures submitted manifests are syntactically and semantically correct.
 - Serves the Kubernetes API: Provides endpoints for reading and writing cluster state.
 - Authentication & Authorization: Verifies who is making the request and whether they’re allowed to do so.
-- Acts as a gateway: Routes requests to other control plane components like the scheduler or controller manager.
+- Acts as the hub: It doesn't forward requests to the scheduler or the controller manager. They, like the kubelets, watch the API server for changes and write their results back to it.
 
-In essence, the API Server is the brain’s interface—it doesn’t make decisions, but it receives all the signals and passes them to the right parts of the system.
+In essence, the API Server is the brain’s interface—it doesn’t make decisions, but it receives all the signals, stores them in etcd, and notifies the components that watch them.
 
 ### 🗄️ etcd: The Cluster’s Memory
 

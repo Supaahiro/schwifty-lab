@@ -136,10 +136,12 @@ Exit with `exit` or `Ctrl+D`. Ephemeral containers cannot be removed — they st
 When the container keeps crashing and you can never exec in, use `--copy-to` to create a clone of the Pod with a modified command:
 
 ```bash
-k debug $POD --copy-to=debug-clone --image=busybox:1.36 -- sleep 1d
+k debug $POD --copy-to=debug-clone --container=main -- sleep 1d
 ```
 
-This creates a new Pod named `debug-clone` with the same spec, but overriding the entrypoint with `sleep 1d`. Now you can exec into it, inspect the filesystem, and figure out why the original is failing.
+This creates a new Pod named `debug-clone` with the same spec, but the `main` container runs `sleep 1d` instead of its usual command, with its own image. Now you can exec into it (`k exec -it debug-clone -c main -- sh`), inspect the filesystem, and figure out why the original is failing.
+
+The `--container` flag matters: without it, `kubectl debug --copy-to` leaves `main` unchanged and adds a new debug container to the copy (with `--image`, a busybox container running `sleep 1d`), so the original container keeps crashing in the clone too.
 
 Clean up:
 

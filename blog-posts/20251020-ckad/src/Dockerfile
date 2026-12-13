@@ -14,15 +14,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project
 
 # Copy application
-COPY --chmod=755 app/ .
+COPY --chmod=644 app/ .
 
 # Create non-root user
-RUN useradd -m appuser
-USER appuser
+RUN useradd --uid 1000 -m appuser
+USER 1000
 
 # Set environment variables for uv virtual environment and expose port
-ENV PATH="/app/.venv/bin:$PATH" \
-    UVICORN_PORT=5000
+ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 5000
 
 # Start API inside uv virtual environment

@@ -197,7 +197,7 @@ spec:
         effect: NoSchedule
 ```
 
-I kept the tolerations because they allow the DaemonSet to run Pods on control‑plane nodes if those nodes have control‑plane or master taints. We'll cover these in detail later, so ignore them for now.
+I kept the tolerations because they allow the DaemonSet to run Pods on control‑plane nodes, which carry the `node-role.kubernetes.io/control-plane` taint. The `master` taint is the old name: it is no longer applied since v1.25, so that toleration only matters on older clusters. We'll cover taints in detail later, so ignore them for now.
 
 Also, since we are using busybox, we need to specify a command `["sh", "-c", "echo Running on $(hostname); sleep 3600"]`, otherwise your container will terminate immediately.
 
@@ -221,10 +221,10 @@ The busybox image is extremely minimal:
 ```dockerfile
 FROM scratch
 ADD busybox /bin/busybox
-ENTRYPOINT ["sh"]
+CMD ["sh"]
 ```
 
-If sh has neither a command nor input to process, it exits and the container goes into the Completed state.
+If sh has neither a command nor input to process, it exits and the container goes into the Completed state. The image has no ENTRYPOINT, so the `command` in the Pod spec replaces `sh` entirely.
 
 Okay, back to the DaemonSet. Let's create it:
 
@@ -294,7 +294,7 @@ If we don't want to wait, we can create it manually:
 k create job myjob1 --from=cronjob/my-job
 ```
 
-The Pods should run the command and then go into the `Complete` state:
+The Pods should run the command and then go into the `Completed` state (the Job itself reports the `Complete` status, as in the output below):
 
 ```bash
 k get pod -l=job-name=myjob1
@@ -311,9 +311,9 @@ NAMESPACE   NAME               STATUS     COMPLETIONS   DURATION   AGE
 default     job.batch/myjob1   Complete   1/1           6s         12s
 ```
 
-Jobs can be suspended by setting the property `suspend` to `true`:
+A CronJob can be suspended by setting the property `suspend` to `true`: no new Jobs are started, and a Job that is already running continues until it finishes.
 
-```bash
+```yaml
 spec:
   suspend: true
 ```
@@ -348,4 +348,5 @@ When you're done with the experiments, remove all created resources to clean up 
 ```bash
 k delete deploy web
 k delete ds node-monitor
+k delete cronjob my-job   # also deletes its Jobs, including myjob1
 ```

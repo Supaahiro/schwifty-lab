@@ -35,12 +35,12 @@ cd schwifty-lab/blog-posts/20251023-ckad
 
 ## Understanding Volumes in Kubernetes
 
-Containers are ephemeral by design: once restarted or rescheduled, their filesystem state is lost. We can overcome this limitation in Kubernetes by using volumes — directories that provide persistent storage accessible to containers within a Pod.
+Containers are ephemeral by design: once restarted or rescheduled, their filesystem state is lost. We can overcome this limitation in Kubernetes by using volumes — directories that the containers of a Pod can mount. Depending on the type, a volume lives as long as the Pod or outlives it.
 
 There are two main volume types to know for the CKAD exam:
 
-- Ephemeral volumes — created and destroyed with the Pod. Examples: emptyDir, configMap, secret, downwardAPI, and ephemeral.
-- Persistent volumes — survive Pod restarts, backed by cluster-level resources such as PersistentVolume (PV) and PersistentVolumeClaim (PVC).
+- Ephemeral volumes — created and destroyed with the Pod. They survive a restart of a container, but not the deletion of the Pod. Examples: emptyDir, configMap, secret, downwardAPI, and ephemeral.
+- Persistent volumes — survive the deletion of the Pod, backed by cluster-level resources such as PersistentVolume (PV) and PersistentVolumeClaim (PVC). A Pod is never restarted as a whole: when it is deleted, its controller creates a new Pod, with new ephemeral volumes.
 
 > Note: Downward API volumes expose Pod metadata and resource information (such as labels or CPU limits) to containers as files. We’ll explore this in a dedicated article.
 
@@ -52,7 +52,7 @@ An emptyDir volume is created when a Pod is scheduled on a node and deleted when
 ### Persistent Volumes (PVC)
 
 Persistent volumes are used when data must outlive a Pod’s lifecycle — for example, application databases or user-generated content.
-A Pod mounts a PersistentVolumeClaim (PVC), which is a request for storage resources in the cluster. The PVC then binds to a PersistentVolume (PV) provisioned by the cluster or dynamically by a storage class.
+A Pod mounts a PersistentVolumeClaim (PVC), which is a request for storage resources in the cluster. The PVC then binds to a PersistentVolume (PV), created in advance by an administrator or dynamically by the provisioner of a StorageClass.
 
 ## Hands-On Challenge
 
@@ -135,6 +135,8 @@ k apply -f manifests/02-pvc.yaml
 k get pvc demo-pvc
 ```
 
+The PVC has no `storageClassName`, so it gets the cluster's default StorageClass (`k get storageclass` marks it with `(default)`). On clusters whose default class uses `volumeBindingMode: WaitForFirstConsumer`, such as Docker Desktop and kind, the PVC stays `Pending` until a Pod uses it; `k describe pvc demo-pvc` shows the event `waiting for first consumer to be created before binding`. That's expected: it binds as soon as the Deployment below starts.
+
 Then create a Deployment that mounts this PVC into an Nginx container.
 
 ```yaml
@@ -196,7 +198,7 @@ We built:
 - A Deployment using a PersistentVolumeClaim to retain data across Pod restarts.
 
 Understanding when to use ephemeral vs persistent volumes is essential for designing robust, CKAD-ready applications.
-Ephemeral volumes are perfect for transient data (logs, caches, scratch space), while persistent volumes ensure state durability across restarts and rescheduling events.
+Ephemeral volumes are perfect for transient data (logs, caches, scratch space), while persistent volumes keep the state when Pods are deleted and replaced. Where the replacement Pod can run depends on the storage: a volume on a node's local disk (such as those of the local-path provisioner, or hostPath) can only be used on that node, while network storage can follow the Pod to another node.
 
 📝 In later modules, we’ll explore StatefulSets and dynamic provisioning for stateful workloads like databases.
 

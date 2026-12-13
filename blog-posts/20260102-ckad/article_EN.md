@@ -92,25 +92,26 @@ If you've chosen to modify the files manually, proceed as follows:
 
 - Replace the content of `templates/deployment.yaml` with the following:
 
+{% raw %}
 ```yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: { { include "my-nginx-app.fullname" . } }
+  name: {{ include "my-nginx-app.fullname" . }}
 spec:
-  replicas: { { .Values.replicaCount } }
+  replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      app: { { include "my-nginx-app.name" . } }
+      app: {{ include "my-nginx-app.name" . }}
   template:
     metadata:
       labels:
-        app: { { include "my-nginx-app.name" . } }
+        app: {{ include "my-nginx-app.name" . }}
     spec:
       containers:
         - name: nginx
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: { { .Values.image.pullPolicy } }
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - containerPort: 80
           resources:
@@ -121,27 +122,31 @@ spec:
               memory: 64Mi
               cpu: 50m
 ```
+{% endraw %}
 
 > Note: The files in the `templates/` folder are not just static YAML manifests. Helm uses Go Templating, a templating system that allows you to insert dynamic expressions within the YAML files.
 
 - Replace the content of `templates/service.yaml` with the following:
 
+{% raw %}
 ```yaml
 apiVersion: v1
 kind: Service
 metadata:
-  name: { { include "my-nginx-app.fullname" . } }
+  name: {{ include "my-nginx-app.fullname" . }}
 spec:
   type: ClusterIP
   selector:
-    app: { { include "my-nginx-app.name" . } }
+    app: {{ include "my-nginx-app.name" . }}
   ports:
     - port: 80
       targetPort: 80
 ```
+{% endraw %}
 
 - Replace the content of `NOTES.txt` with the following:
 
+{% raw %}
 ```text
 Nginx has been successfully installed 🎉
 
@@ -179,6 +184,7 @@ If the Service is exposed via Ingress:
   kubectl get ingress -n {{ .Release.Namespace }}
   # Then access using the configured host name.
 ```
+{% endraw %}
 
 - Finally, replace the content of `values.yaml` with the following:
 

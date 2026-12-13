@@ -115,7 +115,7 @@ labels:
 
 In Kustomize, transformers are tools that allow you to modify resources in a declarative way. For example, we can use a transformer to change the container image or the number of replicas without having to directly modify the original YAML files.
 
-In the example above, we used `commonLabels` as a simple transformer to add a common label to all resources.
+In the example above, we used `labels` as a simple transformer to add a common label to all resources. With `includeSelectors: true` the label is also added to the selectors, as the older `commonLabels` field did; `commonLabels` is deprecated in favour of `labels`.
 
 ### Creating Overlays for Staging and Production
 
@@ -220,7 +220,7 @@ In this exercise, we explored Kustomize and how it can simplify the management o
 
 - Creating a reusable base with Deployment and Service.
 
-- Applying commonLabels to standardize resources.
+- Applying common labels with the `labels` transformer to standardize resources.
 
 - Creating overlays for staging and production with different namespaces, suffixes, and replica counts.
 

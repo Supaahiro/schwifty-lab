@@ -63,7 +63,7 @@ Each Pod has a pause (sandbox) container that holds shared namespaces such as th
 
 - Holds the Pod IP and network namespace.
 - Keeps the Pod's namespaces alive even if application containers exit.
-- Acts as the parent for the other containers in the Pod sandbox.
+- Shares its network namespace with the other containers, but not its PID namespace: it becomes the PID 1 seen by the other containers only if the Pod sets `shareProcessNamespace: true`.
 
 You can often see pause containers listed by CRI tools (`crictl pods` / `ctr`) when inspecting low-level runtime state.
 
@@ -167,6 +167,8 @@ k describe pod nginx-with-sidecar
 k logs -c sidecar nginx-with-sidecar
 ```
 
+The sidecar shows a line for each request that reaches nginx. In the nginx image, `/var/log/nginx/access.log` and `error.log` are symlinks to `/dev/stdout` and `/dev/stderr`, so the logs normally go to `k logs`. The `emptyDir` mounted on `/var/log/nginx` hides those symlinks: nginx writes real files, the sidecar reads them, and `k logs -c nginx nginx-with-sidecar` no longer shows the access log.
+
 Kubernetes constantly monitors the state of your Pods to ensure they match the desired configuration declared in the cluster.
 
 To see this in action, let’s simulate a container crash and observe how the kubelet automatically brings it back to life.
@@ -192,7 +194,7 @@ Now, manually kill that process:
 sudo kill -9 <pid>
 ```
 
-Immediately after the process terminates, you’ll notice that the container disappears from the runtime’s process list — but within a few seconds, kubelet detects the failure. Because the Pod’s desired state (as defined by the controller) still requires the container to be running, kubelet instructs the runtime to recreate it.
+Immediately after the process terminates, you’ll notice that the container disappears from the runtime’s process list — but within a few seconds, kubelet detects the failure. Because the Pod’s `restartPolicy` is `Always`, kubelet instructs the runtime to start a new container in the same Pod. No controller is involved: this Pod has none, and the restart is decided by the kubelet on the node.
 
 You can verify this by watching the Pod status:
 
@@ -200,7 +202,7 @@ You can verify this by watching the Pod status:
 k get pod -o wide --watch
 ```
 
-You’ll see the container briefly transition through states such as CrashLoopBackOff or ContainerCreating, before returning to Running.
+After the first kill the container is restarted right away: the `RESTARTS` column goes to 1, and `k describe pod` shows the container's last state as terminated with exit code 137 (killed by SIGKILL). The Pod is not recreated, so there is no `ContainerCreating`; `CrashLoopBackOff` appears only if the container keeps exiting, because the kubelet then waits longer before each restart.
 
 Under the hood, this happens because kubelet continuously polls both the container runtime (via the CRI) and the Kubernetes API to reconcile the Pod’s actual state with its desired state.
 
