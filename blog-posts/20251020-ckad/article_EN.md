@@ -128,15 +128,17 @@ In a CI/CD scenario, this file would typically be replaced automatically — for
 Here’s the source code for our API service that we’ll run inside the container:
 
 ```python
+from pathlib import Path
 from fastapi import FastAPI
 import json
 import uvicorn
 
 app = FastAPI()
+METADATA_FILE = Path(__file__).parent / "metadata.json"
 
 def load_metadata():
     try:
-        with open("metadata.json", "r") as f:
+        with open(METADATA_FILE, "r") as f:
             return json.load(f)
     except FileNotFoundError:
         return {"version": "unknown", "build": "n/a", "commit": "n/a"}
@@ -150,7 +152,7 @@ async def version():
     return load_metadata()
 
 if __name__ == "__main__":
-    uvicorn.run("app:app", port=8000, reload=True)
+    uvicorn.run("main:app", port=8000, reload=True)
 ```
 
 Save it as `src/app/main.py`.
@@ -191,7 +193,7 @@ INFO:     Application startup complete.
 Now, call one of the service endpoints — for example, `/health`:
 
 ```bash
-curl -svk http://127.0.0.1:8000/health
+curl -sv http://127.0.0.1:8000/health
 ```
 
 Expected output:
@@ -235,15 +237,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project
 
 # Copy application
-COPY --chmod=755 app/ .
+COPY --chmod=644 app/ .
 
 # Create non-root user
-RUN useradd -m appuser
-USER appuser
+RUN useradd --uid 1000 -m appuser
+USER 1000
 
 # Set environment variables for uv virtual environment and expose port
-ENV PATH="/app/.venv/bin:$PATH" \
-    UVICORN_PORT=5000
+ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 5000
 
 # Start API inside uv virtual environment
@@ -266,7 +267,7 @@ docker run -it --rm -p 5000:5000 fastapi:v1
 Now try calling one of the endpoints, for example `/version`:
 
 ```bash
-curl -svk http://127.0.0.1:5000/version
+curl -sv http://127.0.0.1:5000/version
 ```
 
 Expected output:
@@ -367,7 +368,7 @@ k describe svc -l=app=fastapi | grep Endpoints
 Now, open a temporary Pod and try reaching an endpoint, for example `/health`:
 
 ```bash
-k run -it --rm --image=alpine -- sh
+k run tmp -it --rm --image=alpine -- sh
 apk add curl
 curl fastapi.default.svc.cluster.local:5000/health
 exit
@@ -378,8 +379,8 @@ Expected output:
 ```bash
 / # curl fastapi.default.svc.cluster.local:5000/health
 {"status":"ok"}/ #
-Session ended, resume using 'kubectl attach sh -c sh -i -t' command when the pod is running
-pod "sh" deleted
+Session ended, resume using 'kubectl attach tmp -c tmp -i -t' command when the pod is running
+pod "tmp" deleted
 ```
 
 ## 🏁 Wrapping Up: What We’ve Covered
