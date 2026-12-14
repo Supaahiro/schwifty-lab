@@ -22,7 +22,7 @@ Puoi iniziare dall'inizio della serie qui: [*CKAD Preparation — What is Kubern
 
 ## Prerequisiti
 
-Un cluster Kubernetes in esecuzione (Minikube, Docker Desktop o https://killercoda.com/playgrounds/course/kubernetes-playgrounds) e una familiarità di base con i Pod e i manifesti YAML.
+Un cluster Kubernetes in esecuzione (come Minikube, Docker Desktop, oppure usa uno dei [KillerCoda Kubernetes Playgrounds](https://killercoda.com/playgrounds/course/kubernetes-playgrounds)) e una familiarità di base con i Pod e i manifesti YAML.
 
 ## Ottenere le Risorse
 
@@ -60,8 +60,10 @@ helm version
 Dovresti vedere un output simile a questo:
 
 ```bash
-version.BuildInfo{Version:"v4.0.4", GitCommit:"8650e1dad9e6ae38b41f60b712af9218a0d8cc11", GitTreeState:"clean", GoVersion:"go1.25.5", KubeClientVersion:"v1.34"}
+version.BuildInfo{Version:"v4.3.3", GitCommit:"cd79a8946f4c14b5c153fe988f14d0b2fe32f11c", GitTreeState:"clean", GoVersion:"go1.27.4", KubeClientVersion:"v1.37"}
 ```
+
+> **Suggerimento per l'esame:** la documentazione ufficiale di Helm su [helm.sh/docs](https://helm.sh/docs/) è consultabile durante l'esame. Familiarizza con essa in anticipo, così da trovare rapidamente comandi e opzioni quando ti servono.
 
 Per capire come funziona Helm, creeremo un semplice chart Helm per distribuire una piccola applicazione web basata su Nginx. Un modo rapido per creare un chart di esempio è utilizzare il comando `helm create`, che genera una struttura di directory di base per un chart Helm.
 
@@ -212,19 +214,7 @@ Dovresti vedere un messaggio che indica che il chart è valido:
 1 chart(s) linted, 0 chart(s) failed
 ```
 
-Per i chart forniti da terze parti, può essere utile esaminare i valori di configurazione predefiniti e la documentazione del chart prima di procedere con l'installazione.
-
-Puoi farlo usando i comandi `helm show values`, `helm show readme` e `helm show crds`:
-
-```bash
-helm show values my-nginx-app
-helm show readme my-nginx-app
-helm show crds my-nginx-app
-```
-
-Ovviamente il nostro chart è molto semplice e non include CRD, ma in scenari reali questi comandi sono molto utili per comprendere come configurare correttamente un chart prima dell'installazione.
-
-Prima di installare il chart, possiamo anche generare i manifesti Kubernetes che Helm creerà per noi usando il comando `helm template`. Questo ci permette di vedere esattamente quali risorse verranno create nel cluster:
+Prima di installare il chart, possiamo generare i manifesti Kubernetes che Helm creerà per noi usando il comando `helm template`. Questo ci permette di vedere esattamente quali risorse verranno create nel cluster:
 
 ```bash
 helm template my-nginx-app > ../manifests/nginx-manifests.yaml
@@ -282,7 +272,7 @@ REVISION        UPDATED                         STATUS          CHART           
 2               Tue Dec 30 18:36:43 2025        deployed        my-nginx-app-0.1.0      1.16.0          Upgrade complete
 ```
 
-Questa cronoligia viene salvata su dei secret gestiti da Helm all'interno del namespace in cui è stato installato il rilascio:
+Questa cronologia viene salvata su dei secret gestiti da Helm all'interno del namespace in cui è stato installato il rilascio:
 
 ```bash
 k get secrets -n nginx
@@ -324,18 +314,30 @@ helm search repo bitnami/wordpress --versions
 
 L'opzione `--versions` mostra tutte le versioni disponibili del chart.
 
+Per i chart forniti da terze parti, può essere utile esaminare i valori di configurazione predefiniti e la documentazione del chart prima di procedere con l'installazione.
+
+Puoi farlo usando i comandi `helm show values`, `helm show readme` e `helm show crds`:
+
+```bash
+helm show values bitnami/wordpress > /tmp/values.txt
+helm show readme bitnami/wordpress
+helm show crds bitnami/wordpress
+```
+
+Il chart di WordPress non include CRD, quindi l'ultimo comando non stampa nulla; con altri chart, questi comandi sono molto utili per comprendere come configurare correttamente un chart prima dell'installazione. Scorrendo i valori salvati in `/tmp/values.txt` troviamo, tra gli altri, i parametri `wordpressUsername` e `wordpressPassword`, che impostano le credenziali dell'utente amministratore di WordPress.
+
 Possiamo installare WordPress utilizzando il chart di Bitnami con il seguente comando:
 
 ```bash
-helm install my-wordpress bitnami/wordpress -n wordpress --create-namespace --version 28.0.4 --set wordpressUsername=admin,wordpressPassword=pass123
+helm install my-wordpress bitnami/wordpress -n wordpress --create-namespace --version 34.2.15 --set wordpressUsername=admin,wordpressPassword=pass123
 ```
 
-In questo modo, Helm scaricherà il chart di WordPress dal repository di Bitnami e lo installerà nel namespace `wordpress`, creando il namespace se non esiste già. Abbiamo anche specificato alcune configurazioni personalizzate, come il nome utente e la password di WordPress e la password di root di MariaDB.
+In questo modo, Helm scaricherà il chart di WordPress dal repository di Bitnami e lo installerà nel namespace `wordpress`, creando il namespace se non esiste già. Con `--set` abbiamo sovrascritto i valori `wordpressUsername` e `wordpressPassword` individuati prima tra i valori predefiniti del chart.
 
 Se vogliamo aggiornare la versione di WordPress in futuro, possiamo usare il comando `helm upgrade`:
 
 ```bash
-helm upgrade my-wordpress bitnami/wordpress -n wordpress --version 28.1.0
+helm upgrade my-wordpress bitnami/wordpress -n wordpress --version 34.2.16
 ```
 
 Se guardiamo l'history del rilascio di WordPress, vedremo le diverse versioni installate:
@@ -348,8 +350,14 @@ Ecco un esempio di output:
 
 ```bash
 REVISION        UPDATED                         STATUS          CHART                   APP VERSION     DESCRIPTION
-1               Wed Dec 31 09:56:53 2025        superseded      wordpress-28.0.4        6.9.0           Install complete
-2               Wed Dec 31 09:59:28 2025        deployed        wordpress-28.1.0        6.9.0           Upgrade complete
+1               Wed Dec 31 09:56:53 2025        superseded      wordpress-34.2.15       6.9.0           Install complete
+2               Wed Dec 31 09:59:28 2025        deployed        wordpress-34.2.16       6.9.0           Upgrade complete
+```
+
+Infine, facciamo pulizia rimuovendo il rilascio di WordPress:
+
+```bash
+helm uninstall -n wordpress my-wordpress
 ```
 
 ## Ricapitolando: Cosa Abbiamo Visto

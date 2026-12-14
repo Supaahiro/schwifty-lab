@@ -60,8 +60,10 @@ helm version
 You should see output similar to this:
 
 ```bash
-version.BuildInfo{Version:"v4.0.4", GitCommit:"8650e1dad9e6ae38b41f60b712af9218a0d8cc11", GitTreeState:"clean", GoVersion:"go1.25.5", KubeClientVersion:"v1.34"}
+version.BuildInfo{Version:"v4.3.3", GitCommit:"cd79a8946f4c14b5c153fe988f14d0b2fe32f11c", GitTreeState:"clean", GoVersion:"go1.27.4", KubeClientVersion:"v1.37"}
 ```
+
+> **Exam tip:** the official Helm documentation at [helm.sh/docs](https://helm.sh/docs/) can be consulted during the exam. Get familiar with it in advance, so you can quickly look up commands and flags when you need them.
 
 To understand how Helm works, we'll create a simple Helm chart to deploy a small Nginx-based web application. A quick way to create a sample chart is to use the `helm create` command, which generates a basic directory structure for a Helm chart.
 
@@ -212,19 +214,7 @@ You should see a message indicating that the chart is valid:
 1 chart(s) linted, 0 chart(s) failed
 ```
 
-For third-party charts, it can be useful to examine the default configuration values and chart documentation before proceeding with installation.
-
-You can do this using the `helm show values`, `helm show readme`, and `helm show crds` commands:
-
-```bash
-helm show values my-nginx-app
-helm show readme my-nginx-app
-helm show crds my-nginx-app
-```
-
-Obviously, our chart is very simple and doesn't include CRDs, but in real-world scenarios these commands are very useful for understanding how to properly configure a chart before installation.
-
-Before installing the chart, we can also generate the Kubernetes manifests that Helm will create for us using the `helm template` command. This allows us to see exactly which resources will be created in the cluster:
+Before installing the chart, we can generate the Kubernetes manifests that Helm will create for us using the `helm template` command. This allows us to see exactly which resources will be created in the cluster:
 
 ```bash
 helm template my-nginx-app > ../manifests/nginx-manifests.yaml
@@ -324,18 +314,30 @@ helm search repo bitnami/wordpress --versions
 
 The `--versions` option shows all available versions of the chart.
 
+For third-party charts, it can be useful to examine the default configuration values and chart documentation before proceeding with installation.
+
+You can do this using the `helm show values`, `helm show readme`, and `helm show crds` commands:
+
+```bash
+helm show values bitnami/wordpress > /tmp/values.txt
+helm show readme bitnami/wordpress
+helm show crds bitnami/wordpress
+```
+
+The WordPress chart doesn't include CRDs, so the last command prints nothing; with other charts, these commands are very useful for understanding how to properly configure a chart before installation. Looking at the values saved in `/tmp/values.txt`, we find, among others, the `wordpressUsername` and `wordpressPassword` parameters, which set the credentials of the WordPress administrator user.
+
 We can install WordPress using the Bitnami chart with the following command:
 
 ```bash
-helm install my-wordpress bitnami/wordpress -n wordpress --create-namespace --version 28.0.4 --set wordpressUsername=admin,wordpressPassword=pass123
+helm install my-wordpress bitnami/wordpress -n wordpress --create-namespace --version 34.2.15 --set wordpressUsername=admin,wordpressPassword=pass123
 ```
 
-With this command, Helm will download the WordPress chart from the Bitnami repository and install it in the `wordpress` namespace, creating the namespace if it doesn't already exist. We've also specified some custom configurations, such as the WordPress username and password.
+With this command, Helm will download the WordPress chart from the Bitnami repository and install it in the `wordpress` namespace, creating the namespace if it doesn't already exist. With `--set`, we've overridden the `wordpressUsername` and `wordpressPassword` values found earlier in the chart's default values.
 
 If we want to upgrade the WordPress version in the future, we can use the `helm upgrade` command:
 
 ```bash
-helm upgrade my-wordpress bitnami/wordpress -n wordpress --version 28.1.0
+helm upgrade my-wordpress bitnami/wordpress -n wordpress --version 34.2.16
 ```
 
 If we look at the release history for WordPress, we'll see the different versions that have been installed:
@@ -348,8 +350,14 @@ Here's an example output:
 
 ```bash
 REVISION        UPDATED                         STATUS          CHART                   APP VERSION     DESCRIPTION
-1               Wed Dec 31 09:56:53 2025        superseded      wordpress-28.0.4        6.9.0           Install complete
-2               Wed Dec 31 09:59:28 2025        deployed        wordpress-28.1.0        6.9.0           Upgrade complete
+1               Wed Dec 31 09:56:53 2025        superseded      wordpress-34.2.15       6.9.0           Install complete
+2               Wed Dec 31 09:59:28 2025        deployed        wordpress-34.2.16       6.9.0           Upgrade complete
+```
+
+Finally, let's clean up by removing the WordPress release:
+
+```bash
+helm uninstall -n wordpress my-wordpress
 ```
 
 
