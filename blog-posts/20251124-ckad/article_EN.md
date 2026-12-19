@@ -69,6 +69,12 @@ spec:
           image: nginx:1.27.3
 ```
 
+> **Exam tip:** generate the skeleton imperatively, then add the `strategy` block, set the `app: rolling-demo` and `version: v1` labels, and rename the container to `app`:
+>
+> ```bash
+> k create deploy rolling-app --image=nginx:1.27.3 --replicas=3 --dry-run=client -oyaml > manifests/01-rolling.yaml
+> ```
+
 Apply it:
 
 ```bash

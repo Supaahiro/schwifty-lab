@@ -112,6 +112,16 @@ spec:
                   number: 80
 ```
 
+> **Exam tip:** `kubectl create ingress` generates exactly this manifest. Each `--rule` is `host/path=service:port`. A path ending in `*` becomes `Prefix`, any other path becomes `Exact`:
+>
+> ```bash
+> kubectl create ingress storefront -n ckad-ingress --class=ckad-ingress \
+>   --rule="shop.ckad.test/api*=api:80" \
+>   --rule="shop.ckad.test/*=web:80" \
+>   --rule="admin.ckad.test/status=api:80" \
+>   --dry-run=client -oyaml > manifests/05-ingress.yaml
+> ```
+
 ```bash
 kubectl apply -f manifests/05-ingress.yaml
 kubectl get ingress storefront -n ckad-ingress
@@ -254,6 +264,16 @@ spec:
         - admin.ckad.test
       secretName: ingress-lab-tls
 ```
+
+> **Exam tip:** when creating an Ingress from scratch, add `,tls=<secret>` to a rule to generate the `tls` section for its host. Rules that use the same Secret share one entry:
+>
+> ```bash
+> kubectl create ingress storefront -n ckad-ingress --class=ckad-ingress \
+>   --rule="shop.ckad.test/api*=api:80,tls=ingress-lab-tls" \
+>   --rule="shop.ckad.test/*=web:80" \
+>   --rule="admin.ckad.test/status=api:80,tls=ingress-lab-tls" \
+>   --dry-run=client -oyaml
+> ```
 
 The `kubernetes.io/tls` Secret contains `tls.crt` and `tls.key` and resides in the Ingress namespace. Its certificate must cover the requested hostname. The controller terminates client TLS and forwards plain HTTP to these lab backends; encrypting the backend connection would require additional configuration. See [TLS Secrets](https://kubernetes.io/docs/concepts/configuration/secret/#tls-secrets).
 

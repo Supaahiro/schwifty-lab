@@ -36,41 +36,36 @@ k -n kube-system edit deployment metrics-server
 
 ## Getting the Resources
 
-Clone the CKA-PREP-2025-v2 repository and start the exercise like this:
+The manifest for this exercise is in the `manifests/` folder of this article. Clone the repository and create the `wordpress` Deployment:
 
 ```bash
-git clone https://github.com/SupaaHiro/CKA-PREP-2025-v2
-cd CKA-PREP-2025-v2
-bash ./scripts/run-question.sh 'Question-4 Resource-Allocation'
+git clone https://github.com/Supaahiro/schwifty-lab.git
+cd schwifty-lab/blog-posts/20251229-cka
+k apply -f manifests/01-wordpress.yaml
 ```
 
-Note: This repo is a fork of the [vj2201/CKA-PREP-2025-v2](https://github.com/vj2201/CKA-PREP-2025-v2) repository with some minor modifications, mainly to keep notes for myself and do experiments.
+The Deployment runs 3 replicas of WordPress, each with an init container, and declares no resource requests or limits.
+
+Note: The exercise comes from the [vj2201/CKA-PREP-2025-v2](https://github.com/vj2201/CKA-PREP-2025-v2) repository, which collects practice questions from the CKA-PREP playlist.
 
 ## Practical Exercise: Resource Allocation Based on Node Availability
 
-After launching the exercise, you should see a prompt similar to this:
+The exercise asks:
 
-```bash
-==> Running lab setup for Question-4 Resource-Allocation
-deployment.apps/wordpress created
+```text
+You are managing a WordPress application running in a Kubernetes cluster.
+Your task is to adjust the Pod resource requests and limits to ensure stable operation.
 
-==> Question
-# Question
-# You are managing a WordPress application running in a Kubernetes cluster
-# Your task is to adjust the Pod resource requests and limits to ensure stable operation
-
-# Tasks
-# 1. Scale down the wordpress deployment to 0 replicas
-# 2. Edit the deployment and divide the node resource evenly across all 3 pods
-# 3. Assign fair and equal CPU and memory to each Pod
-# 4. Add sufficient overhead to avoid node instability
-# Ensure both the init containers and the main containers use exactly the same resource requests and limits
-# After making the changes scale the deployment back to 3 replicas
-
-#Video link - https://youtu.be/ZqGDdETii8c
-
-Hints: see Question-4 Resource-Allocation/SolutionNotes.bash
+Tasks
+1. Scale down the wordpress deployment to 0 replicas
+2. Edit the deployment and divide the node resource evenly across all 3 pods
+3. Assign fair and equal CPU and memory to each Pod
+4. Add sufficient overhead to avoid node instability
+Ensure both the init containers and the main containers use exactly the same resource requests and limits
+After making the changes scale the deployment back to 3 replicas
 ```
+
+A video walkthrough of the original question is available on [YouTube](https://youtu.be/ZqGDdETii8c).
 
 The first thing we're asked to do is scale the `wordpress` deployment down to 0 replicas. Let's do this:
 

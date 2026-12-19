@@ -67,6 +67,13 @@ stringData:
 
 `stringData` accepts ordinary strings. The API merges them into `data`, whose serialized values use base64. If both fields supply the same key, `stringData` wins. Quote numeric-looking or Boolean-looking values so they remain strings. `stringData` is an input convenience, not a field returned by a later read, and it does not work well with server-side apply. This lab uses ordinary client-side apply. See [managing Secrets with configuration files](https://kubernetes.io/docs/tasks/configmap-secret/managing-secret-using-config-file/).
 
+> **Exam tip:** generate the Secret imperatively. The output uses `data` with values already base64-encoded, not `stringData`, but the stored object is the same:
+>
+> ```bash
+> kubectl create secret generic app-credentials -n ckad-secrets \
+>   --from-literal=USERNAME=demo-user --from-literal=PASSWORD=demo-only-v1 --dry-run=client -oyaml
+> ```
+
 Compare these views:
 
 ```bash
@@ -102,7 +109,7 @@ kubectl create secret generic literal-credentials -n ckad-secrets \
   --from-literal=USERNAME=demo-user --from-literal=PASSWORD=demo-only-v1
 ```
 
-Do not pre-encode values passed to `--from-literal` or `--from-file`; `kubectl` handles encoding. To generate YAML without creating an object, add `--dry-run=client -o yaml`. See [managing Secrets with kubectl](https://kubernetes.io/docs/tasks/configmap-secret/managing-secret-using-kubectl/).
+Do not pre-encode values passed to `--from-literal` or `--from-file`; `kubectl` handles encoding. To generate YAML without creating an object, add `--dry-run=client -oyaml`. See [managing Secrets with kubectl](https://kubernetes.io/docs/tasks/configmap-secret/managing-secret-using-kubectl/).
 
 Create a temporary file containing exactly our fake password, with no trailing newline. In Bash:
 

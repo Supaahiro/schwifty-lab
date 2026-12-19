@@ -105,13 +105,11 @@ kubectl get serviceaccount config-reader -n ckad-serviceaccounts -o yaml
 
 `automountServiceAccountToken` is top-level on a ServiceAccount; it is not under `spec`. We disable automatic credential mounting for Pods that inherit this setting, then opt in explicitly for the API client.
 
-For quick manifest generation, the imperative equivalent starts with:
-
-```bash
-kubectl create serviceaccount config-reader -n ckad-serviceaccounts --dry-run=client -o yaml
-```
-
-That prints a skeleton without creating another object. Add the desired fields before applying it.
+> **Exam tip:** for quick manifest generation, the imperative equivalent prints a skeleton without creating another object. Add the desired fields before applying it:
+>
+> ```bash
+> kubectl create serviceaccount config-reader -n ckad-serviceaccounts --dry-run=client -oyaml
+> ```
 
 The Deployment in `manifests/04-api-reader.yaml` selects the account inside its **Pod template**:
 
@@ -122,6 +120,13 @@ spec:
       serviceAccountName: config-reader
       automountServiceAccountToken: true
 ```
+
+> **Exam tip:** `kubectl set serviceaccount --local` sets `serviceAccountName` on a generated Deployment. Add `automountServiceAccountToken` and the rest of the Pod settings by hand:
+>
+> ```bash
+> kubectl create deployment api-reader -n ckad-serviceaccounts --image=curlimages/curl:8.12.1 --dry-run=client -oyaml \
+>   | kubectl set serviceaccount -f - --local config-reader -oyaml > manifests/04-api-reader.yaml
+> ```
 
 The Pod-level value overrides the ServiceAccount-level value. A ServiceAccount name in a Pod reference is resolved within the Pod's namespace. See [configuring ServiceAccounts for Pods](https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/).
 
@@ -172,6 +177,15 @@ roleRef:
 ```
 
 Both objects live in `ckad-serviceaccounts`. This rule allows a named read, not listing all ConfigMaps or reading Secrets. `resourceNames` narrows the objects to which the rule applies. See [RBAC resource references](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#referring-to-resources).
+
+> **Exam tip:** both objects can be generated imperatively. `--resource-name` fills in `resourceNames`:
+>
+> ```bash
+> kubectl create role read-demo-settings -n ckad-serviceaccounts \
+>   --verb=get --resource=configmaps --resource-name=demo-settings --dry-run=client -oyaml
+> kubectl create rolebinding read-demo-settings -n ckad-serviceaccounts \
+>   --role=read-demo-settings --serviceaccount=ckad-serviceaccounts:config-reader --dry-run=client -oyaml
+> ```
 
 We need this grant because the application calls the API itself. Supplying a ConfigMap or Secret through a declared Pod volume is handled by the kubelet and does not require granting that same read permission to the Pod's ServiceAccount.
 

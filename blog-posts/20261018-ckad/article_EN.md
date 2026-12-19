@@ -87,6 +87,13 @@ spec:
       protocol: TCP
 ```
 
+> **Exam tip:** once the Deployment exists, `kubectl expose` copies its selector. `--target-port` also accepts a port name. The generated port has no `name`; add `name: http` if you want it:
+>
+> ```bash
+> kubectl expose deployment web -n ckad-services --port=80 --target-port=http \
+>   --dry-run=client -oyaml > manifests/03-web-service.yaml
+> ```
+
 ```bash
 kubectl apply -f manifests/03-web-service.yaml
 kubectl apply -f manifests/04-client.yaml
@@ -275,6 +282,13 @@ kubectl get nodes -o wide
 
 The manifest uses `type: NodePort`, the same selector, Service port 80 and `targetPort: http`. Kubernetes allocates `nodePort`, avoiding a hard-coded port collision.
 
+> **Exam tip:** `kubectl expose` also generates other Service types:
+>
+> ```bash
+> kubectl expose deployment web -n ckad-services --name=web-nodeport --type=NodePort --port=80 --target-port=http \
+>   --dry-run=client -oyaml > manifests/07-nodeport-service.yaml
+> ```
+
 Read the assigned port and the first node's internal IPv4 address, then test from the client Pod:
 
 ```bash
@@ -298,6 +312,13 @@ kubectl exec -n ckad-services client -- \
   nslookup -type=A web-headless.ckad-services.svc.cluster.local.
 kubectl exec -n ckad-services client -- wget -T 3 -qO- http://web-headless:8080
 ```
+
+> **Exam tip:** `--cluster-ip=None` makes `kubectl expose` generate a headless Service:
+>
+> ```bash
+> kubectl expose deployment web -n ckad-services --name=web-headless --cluster-ip=None --port=8080 --target-port=http \
+>   --dry-run=client -oyaml > manifests/08-headless-service.yaml
+> ```
 
 The DNS answer contains the two ready Pod IPs, not a Service ClusterIP. The client connects directly to a returned address on 8080. There is no Service virtual-IP translation from port 80 in this path, and a headless Service does not guarantee an even distribution of requests by the client.
 

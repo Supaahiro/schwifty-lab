@@ -84,6 +84,20 @@ spec:
               cpu: 50m
 ```
 
+> **Exam tip:** generate the base manifest imperatively, then add the `resources` section:
+>
+> ```bash
+> k create deploy nginx --replicas=1 --image=nginx:1.27 --port=80 --dry-run=client -oyaml > kustomize/base/deployment.yaml
+> ```
+>
+> `kubectl run` and `kubectl create` don't accept requests and limits, but `kubectl set resources --local` can add them to the generated manifest without contacting the cluster:
+>
+> ```bash
+> k create deploy nginx --replicas=1 --image=nginx:1.27 --port=80 --dry-run=client -oyaml \
+>   | k set resources -f - --local --requests=cpu=50m,memory=64Mi --limits=cpu=200m,memory=256Mi -oyaml \
+>   > kustomize/base/deployment.yaml
+> ```
+
 And the `service.yaml` file with the following content:
 
 ```yaml
@@ -99,6 +113,12 @@ spec:
     - port: 80
       targetPort: 80
 ```
+
+> **Exam tip:** `k create service` sets the selector to `app: <name>`, which here matches the Deployment's labels:
+>
+> ```bash
+> k create svc clusterip nginx --tcp=80:80 --dry-run=client -oyaml > kustomize/base/service.yaml
+> ```
 
 Finally, let's create the `kustomization.yaml` file in the `base/` folder with the following content:
 

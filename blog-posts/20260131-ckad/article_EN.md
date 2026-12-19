@@ -196,6 +196,19 @@ spec:
   type: ClusterIP
 ```
 
+> **Exam tip:** you can build this file with imperative commands. The Services' names differ from the `app` label, so `kubectl set selector --local` fixes their selector. Then add the extra labels and `resources` to the Deployments and rename their containers:
+>
+> ```bash
+> F=manifests/01-sample-app.yaml
+> k create deploy web-app --image=nginx:1.27 --replicas=3 --port=80 --dry-run=client -oyaml > $F
+> echo "---" >> $F
+> k create svc clusterip web-app-svc --tcp=80:80 --dry-run=client -oyaml | k set selector -f - --local app=web-app -oyaml >> $F
+> echo "---" >> $F
+> k create deploy api-app --image=httpd:2.4 --replicas=2 --port=80 --dry-run=client -oyaml >> $F
+> echo "---" >> $F
+> k create svc clusterip api-app-svc --tcp=8080:80 --dry-run=client -oyaml | k set selector -f - --local app=api-app -oyaml >> $F
+> ```
+
 Apply the manifest:
 
 ```bash
@@ -378,6 +391,14 @@ spec:
               cpu: 50m
 ```
 
+> **Exam tip:** generate the Deployment imperatively and add `resources` with `kubectl set resources --local`:
+>
+> ```bash
+> k create deploy problematic-app --image=nginx:invalid-tag-9999 --replicas=2 --port=80 --dry-run=client -oyaml \
+>   | k set resources -f - --local --requests=cpu=50m,memory=64Mi --limits=cpu=100m,memory=128Mi -oyaml \
+>   > manifests/02-problematic-app.yaml
+> ```
+
 Apply it:
 
 ```bash
@@ -506,6 +527,17 @@ spec:
               memory: 1Gi
               cpu: 1000m
 ```
+
+> **Exam tip:** ResourceQuotas also have an imperative command:
+>
+> ```bash
+> F=manifests/03-resource-constraints.yaml
+> k create quota namespace-quota --hard=requests.cpu=2,requests.memory=2Gi,limits.cpu=4,limits.memory=4Gi,pods=10 \
+>   --dry-run=client -oyaml > $F
+> echo "---" >> $F
+> k create deploy resource-intensive --image=nginx:1.27 --replicas=8 --dry-run=client -oyaml \
+>   | k set resources -f - --local --requests=cpu=500m,memory=512Mi --limits=cpu=1000m,memory=1Gi -oyaml >> $F
+> ```
 
 Apply it:
 
@@ -636,6 +668,15 @@ spec:
           memory: 64Mi
           cpu: 50m
 ```
+
+> **Exam tip:** generate each Pod with `k run`, add `resources` with `kubectl set resources --local`, and separate the documents with `---`. For example, for `idle-pod`:
+>
+> ```bash
+> k run idle-pod --image=busybox:1.36 --labels=app=resource-demo,load=idle --dry-run=client -oyaml \
+>   --command -- sh -c "while true; do sleep 30; done" \
+>   | k set resources -f - --local --requests=cpu=25m,memory=32Mi --limits=cpu=50m,memory=64Mi -oyaml \
+>   > manifests/04-resource-demo.yaml
+> ```
 
 Apply the manifest:
 

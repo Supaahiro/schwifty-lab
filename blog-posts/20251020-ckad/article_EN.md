@@ -334,6 +334,12 @@ spec:
         - containerPort: 5000
 ```
 
+> **Exam tip:** generate this manifest imperatively:
+>
+> ```bash
+> k create deploy fastapi --image=<your-docker-account>/fastapi:v1 --port=5000 --dry-run=client -oyaml > manifests/01-fastapi.yaml
+> ```
+
 > A **Deployment** is a Kubernetes resource that manages the lifecycle of your application’s Pods.
 >
 > It ensures the desired number of replicas are always running, automatically replaces failed Pods, and allows zero-downtime updates through rolling deployments.

@@ -167,6 +167,12 @@ spec:
         cpu: 50m
 ```
 
+> **Exam tip:** generate the Pod imperatively, then add the `resources` section:
+>
+> ```bash
+> k run nginx-pod --image=nginx:1.27 --port=80 --dry-run=client -oyaml > manifests/02-pod.yaml
+> ```
+
 Try to apply the old PodDisruptionBudget:
 
 ```bash
@@ -310,6 +316,12 @@ spec:
 ```
 
 The key change here is simply the API version: `policy/v1beta1` → `policy/v1`. Fortunately, for PodDisruptionBudget, the spec remains the same between these versions, making migration straightforward.
+
+> **Exam tip:** imperative commands always generate the API version currently served by the cluster, so they can't produce a removed one:
+>
+> ```bash
+> k create pdb nginx-pdb --selector=app=nginx --min-available=1 --dry-run=client -oyaml
+> ```
 
 ### Step 6: Reading Kubernetes Changelogs and Deprecation Guides
 

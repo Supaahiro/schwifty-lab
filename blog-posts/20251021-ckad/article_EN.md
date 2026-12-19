@@ -58,7 +58,7 @@ k create deploy web --image=nginx:1.29 -o=yaml --dry-run=client > manifests/01-d
 
 The flag `-o=yaml` sets the output format to YAML (equivalent to `-o yaml`), while `--dry-run=client` tells the client to validate and construct the request locally but not send it to the server. We are using these two to generate a YAML using an imperative command.
 
-Hint: During the CKAD/CKA exams, when possible, use imperative commands to generate YAML quickly, then switch to declarative editing to adjust details if necessary.
+> **Exam tip:** during the CKAD/CKA exams, when possible, use imperative commands to generate YAML quickly, then switch to declarative editing to adjust details if necessary.
 
 This should create something like this:
 
@@ -196,6 +196,12 @@ spec:
         operator: Exists
         effect: NoSchedule
 ```
+
+> **Exam tip:** if you can't find an example quickly, generate a Deployment and convert it: change `kind` to `DaemonSet`, then remove `replicas`, `strategy` and `status`.
+>
+> ```bash
+> k create deploy node-monitor --image=busybox:1.37 --dry-run=client -oyaml -- sh -c 'echo Running on $(hostname); sleep 3600' > manifests/02-daemon-set.yaml
+> ```
 
 I kept the tolerations because they allow the DaemonSet to run Pods on control‑plane nodes, which carry the `node-role.kubernetes.io/control-plane` taint. The `master` taint is the old name: it is no longer applied since v1.25, so that toleration only matters on older clusters. We'll cover taints in detail later, so ignore them for now.
 
