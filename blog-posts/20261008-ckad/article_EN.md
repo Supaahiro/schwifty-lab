@@ -84,6 +84,14 @@ metadata:
   namespace: ckad-access
 ```
 
+> **Exam tip:** namespaces and ServiceAccounts have imperative commands. To add the Pod Security labels to the generated namespace, pipe it through `kubectl label --local`:
+>
+> ```bash
+> kubectl create namespace ckad-access --dry-run=client -oyaml \
+>   | kubectl label -f - --local pod-security.kubernetes.io/enforce=baseline pod-security.kubernetes.io/enforce-version=latest -oyaml
+> kubectl create serviceaccount pod-reader -n ckad-access --dry-run=client -oyaml > manifests/02-serviceaccount.yaml
+> ```
+
 Its authenticated username is `system:serviceaccount:ckad-access:pod-reader`. The namespace is part of the identity: a `pod-reader` in a different namespace is a different caller. ServiceAccount authentication also assigns groups, including `system:serviceaccounts`, `system:serviceaccounts:ckad-access` and `system:authenticated`.
 
 An identity alone does not grant access to application resources. Before adding permissions, check:
@@ -127,6 +135,12 @@ rules:
     verbs: ["get"]
 ```
 
+> **Exam tip:** `kubectl create role` applies the same verbs to every resource it lists. Generate the first rule imperatively, then add the `pods/log` rule by hand:
+>
+> ```bash
+> kubectl create role pod-reader -n ckad-access --verb=get,list,watch --resource=pods --dry-run=client -oyaml
+> ```
+
 The empty API group is the core group used by Pods. Deployments would use `apiGroups: ["apps"]`. Resource names are plural, and `pods/log` is a separate subresource: permission to read a Pod does not automatically include its logs.
 
 The second document in the file attaches those rules to our identity:
@@ -146,6 +160,13 @@ roleRef:
   kind: Role
   name: pod-reader
 ```
+
+> **Exam tip:** generate the RoleBinding imperatively. `--serviceaccount` takes `<namespace>:<name>`:
+>
+> ```bash
+> kubectl create rolebinding pod-reader -n ckad-access --role=pod-reader \
+>   --serviceaccount=ckad-access:pod-reader --dry-run=client -oyaml
+> ```
 
 Apply it, then check the boundaries:
 
@@ -230,6 +251,14 @@ For a workload that doesn't call the API, `automountServiceAccountToken: false` 
 ## Step 4: Authorize Creation, Then Test Admission
 
 So far our ServiceAccount can read Pods. Give it permission to create them as well:
+
+> **Exam tip:** this Role has a single rule, so both of its objects can be generated imperatively:
+>
+> ```bash
+> kubectl create role pod-creator -n ckad-access --verb=create --resource=pods --dry-run=client -oyaml
+> kubectl create rolebinding pod-creator -n ckad-access --role=pod-creator \
+>   --serviceaccount=ckad-access:pod-reader --dry-run=client -oyaml
+> ```
 
 ```bash
 kubectl apply -f manifests/05-creator-rbac.yaml

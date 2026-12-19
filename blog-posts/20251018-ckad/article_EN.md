@@ -56,6 +56,12 @@ spec:
 
 This pod creates a redis instance listening on port 6379.
 
+> **Exam tip:** generate this manifest imperatively:
+>
+> ```bash
+> k run redis --image=redis:alpine --port=6379 --labels=app=redis --dry-run=client -oyaml > manifests/01-redis.yaml
+> ```
+
 Apply the manifest:
 
 ```bash
@@ -87,6 +93,12 @@ spec:
     - port: 6379
       targetPort: 6379
 ```
+
+> **Exam tip:** once the `redis` Pod exists, `k expose` builds the Service from its labels and port:
+>
+> ```bash
+> k expose pod redis --port=6379 --dry-run=client -oyaml > manifests/02-redis-svc.yaml
+> ```
 
 Apply the manifest:
 
@@ -193,7 +205,14 @@ spec:
   restartPolicy: Never
 ```
 
-Apply the manifest:
+> **Exam tip:** generate the skeleton imperatively, then add the `volumeMounts` and `volumes` sections:
+>
+> ```bash
+> k run redis-client --image=python:3.12-alpine --labels=app=redis-client --restart=Never \
+>   --env=REDIS_HOST=redis --env=REDIS_PORT=6379 --dry-run=client -oyaml \
+>   --command -- sh -c "pip install --upgrade pip --root-user-action ignore > /dev/null && pip install redis --root-user-action ignore > /dev/null && python /scripts/test-redis-ping.py" \
+>   > manifests/03-redis-client.yaml
+> ```
 
 ```bash
 k create -f manifests/03-redis-client.yaml
@@ -249,6 +268,8 @@ spec:
         - protocol: TCP
           port: 6379
 ```
+
+> **Exam tip:** there is no imperative command for NetworkPolicies. Start from an example in the [official documentation](https://kubernetes.io/docs/concepts/services-networking/network-policies/) and adapt it.
 
 Apply the manifest:
 

@@ -106,6 +106,13 @@ spec:
 
 Note: You can find the source code for the `supaahiro/ckad-test-liveness` image in the [src/](blog-posts/20260129-ckad/src) directory of this repository. It is a simple FastAPI application that simulates a failure after 30 seconds.
 
+> **Exam tip:** there are no imperative flags for probes, but you can generate the rest of the Pod, then rename the container to `web-app` and add `livenessProbe` and `resources`:
+>
+> ```bash
+> k run liveness-http --image=docker.io/supaahiro/ckad-test-liveness:1.0.0 --port=8080 --labels=app=liveness-demo \
+>   --dry-run=client -oyaml > manifests/01-liveness-http.yaml
+> ```
+
 Apply the manifest:
 
 ```bash
@@ -190,6 +197,14 @@ spec:
       port: 80
       targetPort: 80
 ```
+
+> **Exam tip:** generate both documents imperatively, then add the probe, the volume and `resources` to the Pod. `k expose` would need the Pod to already exist, so here we use `k create svc` and change its selector to `app: readiness-demo`:
+>
+> ```bash
+> k run readiness-demo --image=nginx:1.27 --port=80 --labels=app=readiness-demo --dry-run=client -oyaml > manifests/02-readiness-probe.yaml
+> echo "---" >> manifests/02-readiness-probe.yaml
+> k create svc clusterip readiness-svc --tcp=80:80 --dry-run=client -oyaml >> manifests/02-readiness-probe.yaml
+> ```
 
 Apply the manifest:
 
@@ -286,6 +301,12 @@ spec:
           cpu: 50m
 ```
 
+> **Exam tip:** generate the Pod imperatively, then rename the container to `slow-starter` and add `startupProbe` and `resources`:
+>
+> ```bash
+> k run startup-demo --image=nginx:1.27 --port=80 --labels=app=startup-demo --dry-run=client -oyaml > manifests/03-startup-probe.yaml
+> ```
+
 Apply the manifest:
 
 ```bash
@@ -346,6 +367,12 @@ spec:
           memory: 128Mi
           cpu: 100m
 ```
+
+> **Exam tip:** generate the Pod imperatively, then rename the container to `redis` and add the probes and `resources`:
+>
+> ```bash
+> k run tcp-probe-demo --image=redis:7-alpine --port=6379 --labels=app=tcp-demo --dry-run=client -oyaml > manifests/04-tcp-probe.yaml
+> ```
 
 Apply the manifest:
 
@@ -422,6 +449,14 @@ spec:
           memory: 256Mi
           cpu: 250m
 ```
+
+> **Exam tip:** `--env` also fills in the environment variables. Then rename the container to `postgres` and add the probes and `resources`:
+>
+> ```bash
+> k run exec-probe-demo --image=postgres:16-alpine --port=5432 --labels=app=exec-demo \
+>   --env=POSTGRES_PASSWORD=mysecretpassword --env=POSTGRES_USER=testuser --env=POSTGRES_DB=testdb \
+>   --dry-run=client -oyaml > manifests/05-exec-probe.yaml
+> ```
 
 Apply the manifest:
 

@@ -128,6 +128,12 @@ spec:
               readOnly: true
 ```
 
+> **Exam tip:** generate the skeleton imperatively, then set the `app: demo` and `version: blue` labels in the selector and template, rename the container to `app`, and add `env`, `volumes` and `volumeMounts`:
+>
+> ```bash
+> k create deploy blue-app --image=nginx:1.29.3-perl --dry-run=client -oyaml > manifests/01-blue.yaml
+> ```
+
 Apply it:
 
 ```bash
@@ -172,6 +178,8 @@ spec:
               readOnly: true
 ```
 
+> **Exam tip:** you can copy `manifests/01-blue.yaml` and replace `blue` with `green`, or generate a new skeleton with `k create deploy green-app --image=nginx:1.29.3-perl --dry-run=client -oyaml > manifests/02-green.yaml`.
+
 Apply it:
 
 ```bash
@@ -208,6 +216,12 @@ spec:
       targetPort: 80
       protocol: TCP
 ```
+
+> **Exam tip:** `k expose` can generate this Service from an existing Deployment. `--selector` replaces the Deployment's selector with the one we want:
+>
+> ```bash
+> k expose deploy blue-app --name=demo-svc --port=80 --selector=app=demo,version=blue --dry-run=client -oyaml > manifests/03-service.yaml
+> ```
 
 Apply it:
 
@@ -281,6 +295,12 @@ spec:
 
 The Deployment selector includes `version: stable`, so it does not overlap with the canary Deployment's selector. The Service, instead, selects only `app: canary-demo` to reach both.
 
+> **Exam tip:** generate the skeleton imperatively, then set the `app: canary-demo` and `version: stable` labels, rename the container to `app`, and add the `downwardAPI` volume:
+>
+> ```bash
+> k create deploy stable-app --image=nginx:1.29.3-perl --replicas=4 --dry-run=client -oyaml > manifests/04-stable.yaml
+> ```
+
 Apply it:
 
 ```bash
@@ -321,6 +341,8 @@ spec:
               mountPath: /usr/share/nginx/html
 ```
 
+> **Exam tip:** as for the stable version, generate the skeleton with `k create deploy canary-app --image=nginx:1.29.3-perl --dry-run=client -oyaml > manifests/05-canary.yaml`, then use `version: canary` for the labels.
+
 Apply it:
 
 ```bash
@@ -342,6 +364,12 @@ spec:
       targetPort: 80
       protocol: TCP
 ```
+
+> **Exam tip:** generate the Service from one of the two Deployments, with a selector that matches both:
+>
+> ```bash
+> k expose deploy stable-app --name=canary-svc --port=80 --selector=app=canary-demo --dry-run=client -oyaml > manifests/06-service.yaml
+> ```
 
 Apply it:
 

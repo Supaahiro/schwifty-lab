@@ -80,6 +80,16 @@ resources:
     memory: 128Mi
 ```
 
+> **Exam tip:** you don't need to type these blocks by hand. Generate the Deployment skeleton and add the other containers, then let `kubectl set resources --local` fill in each budget. `-c` selects the container, as we'll see later in this chapter:
+>
+> ```bash
+> kubectl create deployment requirements-web -n ckad-requirements --image=busybox:1.37.0 --replicas=2 \
+>   --dry-run=client -oyaml > manifests/02-deployment.yaml
+> # ...add the prepare, app and helper containers, then:
+> kubectl set resources --local -f manifests/02-deployment.yaml -c app \
+>   --requests=cpu=100m,memory=64Mi --limits=cpu=200m,memory=128Mi -oyaml
+> ```
+
 The location depends on the workload resource:
 
 | Object | Container resource field |

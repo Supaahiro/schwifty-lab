@@ -316,11 +316,24 @@ subjects:
 
 Notice the split rules: `flightbookings` only grants read access, `flightbookings/status` grants write access — mirroring the `subresources.status` boundary we declared in the CRD.
 
+> **Exam tip:** all three objects can be generated imperatively. `k create clusterrole` applies the same verbs to every resource it lists, so generate the read rule and add the `flightbookings/status` rule by hand. The CRD must already be installed, because kubectl resolves the resource name through API discovery:
+>
+> ```bash
+> F=manifests/02-rbac.yaml
+> k create sa flightbooking-operator -n default --dry-run=client -oyaml > $F
+> echo "---" >> $F
+> k create clusterrole flightbooking-operator --verb=get,list,watch \
+>   --resource=flightbookings.training.example.com --dry-run=client -oyaml >> $F
+> echo "---" >> $F
+> k create clusterrolebinding flightbooking-operator --clusterrole=flightbooking-operator \
+>   --serviceaccount=default:flightbooking-operator --dry-run=client -oyaml >> $F
+> ```
+
 ```bash
 k apply -f manifests/02-rbac.yaml
 ```
 
-> **Tip:** You can verify RBAC rules without deploying anything, using `kubectl auth can-i` with impersonation. For subresources, use `--subresource=<name>` rather than `type/subresource` — `flightbookings/status` is parsed as *resource `flightbookings`, name `status`*, not as the status subresource, and will silently check the wrong thing:
+> **Exam tip:** You can verify RBAC rules without deploying anything, using `kubectl auth can-i` with impersonation. For subresources, use `--subresource=<name>` rather than `type/subresource` — `flightbookings/status` is parsed as *resource `flightbookings`, name `status`*, not as the status subresource, and will silently check the wrong thing:
 >
 > ```bash
 > k auth can-i patch flightbookings --subresource=status \
@@ -399,6 +412,15 @@ spec:
               memory: 64Mi
               cpu: 50m
 ```
+
+> **Exam tip:** generate the Deployment imperatively, then set `serviceAccountName` and `resources` with `--local` commands. Finally, rename the container to `operator` and add `imagePullPolicy`:
+>
+> ```bash
+> k create deploy flightbooking-operator -n default --image=flightbooking-operator:local --dry-run=client -oyaml \
+>   | k set serviceaccount -f - --local flightbooking-operator -oyaml \
+>   | k set resources -f - --local --requests=cpu=50m,memory=64Mi --limits=cpu=100m,memory=128Mi -oyaml \
+>   > manifests/03-operator-deployment.yaml
+> ```
 
 `imagePullPolicy: IfNotPresent` is important here — it tells the kubelet to use the image already loaded on the node instead of trying (and failing) to pull `flightbooking-operator:local` from a registry.
 

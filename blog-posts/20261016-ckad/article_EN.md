@@ -56,6 +56,13 @@ kubectl apply -f manifests/01-namespaces.yaml
 
 It creates `ckad-security-restricted` with Restricted enforcement and `ckad-security` with Baseline enforcement. The main application runs in the Restricted namespace. The Baseline namespace contains the deliberate UID conflict and the root capability comparison. Keep these examples in their assigned namespaces, and apply files in the order shown rather than recursively applying the whole directory.
 
+> **Exam tip:** generate a namespace with its Pod Security labels by piping the skeleton through `kubectl label --local`:
+>
+> ```bash
+> kubectl create namespace ckad-security-restricted --dry-run=client -oyaml \
+>   | kubectl label -f - --local pod-security.kubernetes.io/enforce=restricted pod-security.kubernetes.io/enforce-version=v1.35 -oyaml
+> ```
+
 ## Run Two Containers with Explicit Identities
 
 The full `manifests/02-hardened-pod.yaml` contains:
@@ -105,6 +112,13 @@ spec:
     - name: data
       emptyDir: {}
 ```
+
+> **Exam tip:** there are no imperative flags for `securityContext`. Generate the Pod with its first container, then rename the container to `app` and add the security settings, the `helper` container and the volume:
+>
+> ```bash
+> kubectl run hardened -n ckad-security-restricted --image=busybox:1.37 --dry-run=client -oyaml \
+>   --command -- sh -c "exec sleep 86400" > manifests/02-hardened-pod.yaml
+> ```
 
 Create the Pod and inspect both identities:
 

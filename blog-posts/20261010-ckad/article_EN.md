@@ -51,6 +51,14 @@ data:
 
 Here `application.properties` is **one key**, whose value is the entire multiline string. `greeting` and `color` are properties inside that string, not separate ConfigMap keys.
 
+> **Exam tip:** generate ConfigMaps imperatively. `kubectl` always stores literal values as strings, so `RETRY_COUNT` needs no quoting. A file loaded with `--from-file` becomes a single key, as in `app-files`. We'll use these sources in the lab:
+>
+> ```bash
+> kubectl create configmap app-settings -n ckad-configmaps \
+>   --from-literal=APP_MODE=lab --from-literal=LOG_LEVEL=info --from-literal=RETRY_COUNT=3 \
+>   --dry-run=client -oyaml
+> ```
+
 ## Prerequisites and Resources
 
 Use a disposable Kubernetes cluster with Linux nodes, `kubectl`, and permission to create a namespace, ConfigMaps, Pods and a Deployment. The namespace `ckad-configmaps` must not already exist. Additional admission policies or injected containers can change the lab results.

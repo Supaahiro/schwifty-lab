@@ -94,6 +94,13 @@ spec:
   restartPolicy: Always
 ```
 
+> **Exam tip:** generate the Pod with its first container imperatively, then rename the container to `writer` and add the `reader` container and the volume:
+>
+> ```bash
+> k run ephemeral-volume-demo --image=busybox:1.37 --dry-run=client -oyaml \
+>   --command -- /bin/sh -c "while true; do date >> /data/time.log; sleep 3; done" > manifests/01-ephemeral-pod.yaml
+> ```
+
 Save it as manifests/01-ephemeral-pod.yaml and apply:
 
 ```bash
@@ -127,6 +134,8 @@ spec:
     requests:
       storage: 100Mi
 ```
+
+> **Exam tip:** there is no imperative command for PersistentVolumeClaims. Copy an example from the [official documentation](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#persistentvolumeclaims) and adapt it.
 
 Apply it:
 
@@ -165,6 +174,12 @@ spec:
         persistentVolumeClaim:
           claimName: demo-pvc
 ```
+
+> **Exam tip:** generate the Deployment imperatively, then rename the container to `nginx` and add `volumeMounts` and `volumes`:
+>
+> ```bash
+> k create deploy nginx-pvc --image=nginx:1.27 --dry-run=client -oyaml > manifests/03-nginx-pvc.yaml
+> ```
 
 Apply it:
 

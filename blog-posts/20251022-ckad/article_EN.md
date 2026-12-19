@@ -144,9 +144,13 @@ spec:
   restartPolicy: Always
 ```
 
-Save the manifest as `manifests/01-nginx-with-sidecar.yaml`:
+Save the manifest as `manifests/01-nginx-with-sidecar.yaml`.
 
-> During the exam, always try to use imperative commands such as `k create <resource> -o yaml --dry-run=client > manifest.yaml` to quickly generate YAML manifest templates that you can then edit and apply with `k apply -f manifest.yaml`.
+> **Exam tip:** during the exam, generate YAML templates with imperative commands, then edit them and apply them with `k apply -f`. Here, generate the Pod with its main container, then add the `sidecar` container and the shared volume:
+>
+> ```bash
+> k run nginx-with-sidecar --image=nginx:1.27 --dry-run=client -oyaml > manifests/01-nginx-with-sidecar.yaml
+> ```
 
 Apply the Pod:
 

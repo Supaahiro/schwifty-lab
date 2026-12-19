@@ -89,6 +89,14 @@ resources:
     memory: 64Mi
 ```
 
+> **Exam tip:** `kubectl run` has no flags for requests and limits, but `kubectl set resources --local` can add them to a generated manifest without contacting the cluster. Then add the `securityContext` settings by hand:
+>
+> ```bash
+> kubectl run resources-demo -n ckad-resources --image=busybox:1.37 --dry-run=client -oyaml --command -- sh -c "sleep 86400" \
+>   | kubectl set resources -f - --local --requests=cpu=100m,memory=32Mi --limits=cpu=250m,memory=64Mi -oyaml \
+>   > manifests/02-resources-pod.yaml
+> ```
+
 It consumes little CPU, but its request still counts when the scheduler considers placing other Pods on its node. The scheduler uses requests and the node's allocatable resources, rather than a snapshot of idle CPU from `kubectl top`.
 
 For a Pod containing only ordinary application containers, add their requests to calculate the Pod's request. Two containers requesting `100m` and `200m` need `300m` together. Init containers, restartable sidecars and Pod overhead have additional accounting rules; our single-container Pods avoid those complications. The [init container resource rules](https://kubernetes.io/docs/concepts/workloads/pods/init-containers/#resource-sharing-within-containers) explain the difference.
@@ -232,6 +240,14 @@ kubectl apply -f manifests/07-resource-quota.yaml
 kubectl describe resourcequota team-budget -n ckad-resource-policy
 ```
 
+> **Exam tip:** generate the ResourceQuota imperatively:
+>
+> ```bash
+> kubectl create quota team-budget -n ckad-resource-policy \
+>   --hard=requests.cpu=500m,requests.memory=512Mi,limits.cpu=1,limits.memory=1Gi,pods=4 \
+>   --dry-run=client -oyaml > manifests/07-resource-quota.yaml
+> ```
+
 These are separate budgets. `requests.cpu` sums declared CPU requests; `limits.cpu` sums CPU limits. Neither tracks current CPU usage. The `pods` quota counts non-terminal Pods, including unscheduled ones. Quotas limit what a namespace may claim; they do not reserve physical capacity on particular nodes. [Resource Quotas](https://kubernetes.io/docs/concepts/policy/resource-quotas/) documents the supported resources and scopes.
 
 ### A Pod without resource declarations
@@ -272,6 +288,8 @@ spec:
         cpu: 250m
         memory: 128Mi
 ```
+
+> **Exam tip:** there is no imperative command for LimitRanges. Start from an example in the [official documentation](https://kubernetes.io/docs/concepts/policy/limit-range/) and adapt it.
 
 ```bash
 kubectl apply -f manifests/09-limit-range.yaml
