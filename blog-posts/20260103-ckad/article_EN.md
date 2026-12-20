@@ -222,14 +222,14 @@ k apply -k overlays/production/
 Let's verify that the resources were created correctly:
 
 ```bash
-k get deploy, svc, po -n staging
-k get deploy, svc, po -n production
+k get deploy,svc,po -n staging
+k get deploy,svc,po -n production
 ```
 
 It's possible to generate the final manifests without applying them:
 ```bash
-kustomize build overlays/staging > ../manifests/nginx-staging.yaml
-kustomize build overlays/production > ../manifests/nginx-production.yaml
+k kustomize overlays/staging > ../manifests/nginx-staging.yaml
+k kustomize overlays/production > ../manifests/nginx-production.yaml
 ```
 
 Note that unlike Helm, Kustomize doesn't use Go Templates, but instead relies on patches and declarative transformations, making configuration management simpler without having to learn a templating language. Additionally, it doesn't manage releases or versions like Helm does, but focuses exclusively on configuration management.

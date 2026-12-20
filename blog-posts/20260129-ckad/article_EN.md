@@ -125,7 +125,7 @@ Watch the Pod status:
 k get pod liveness-http --watch
 ```
 
-The `registry.k8s.io/liveness` image is designed to fail its liveness probe after 30 seconds. Initially, the HTTP server returns a 200 status code for the first 30 seconds, then it starts returning 500 errors. After 3 consecutive failures (as specified by `failureThreshold`), Kubernetes will restart the container.
+The `supaahiro/ckad-test-liveness` image is designed to fail its liveness probe after 30 seconds. Initially, the HTTP server returns a 200 status code for the first 30 seconds, then it starts returning 500 errors. After 3 consecutive failures (as specified by `failureThreshold`), Kubernetes will restart the container.
 
 You can see the restart count increasing:
 
