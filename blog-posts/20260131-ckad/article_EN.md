@@ -26,7 +26,9 @@ Also, a quick personal note: I've been quite busy lately with work deadlines and
 
 A running Kubernetes cluster (like Minikube, Docker Desktop, or use one of the [KillerCoda Kubernetes Playgrounds](https://killercoda.com/playgrounds/course/kubernetes-playgrounds)) and basic familiarity with Pods, Deployments, and Services.
 
-Also, for this lab you'll need the metrics-server installed in your cluster.
+This lab requires Metrics Server. Save a copy of the installation manifest for cleanup.
+
+Run these examples in Bash with `alias k=kubectl` in a dedicated lab namespace. The ResourceQuota affects every Pod in that namespace. The exam tips overwrite the corresponding files.
 
 If you're using a KillerCoda playground:
 
@@ -58,10 +60,9 @@ If you have a TLS certificate validation error like this:
 
 ```bash
 x509: cannot validate certificate for 172.30.1.2 because it doesn't contain any IP SANs" node="controlplane"
-You may need to skip TLS verification depending on the environment:
 ```
 
-You can patch the metrics-server deployment to add the `--kubelet-insecure-tls` argument:
+In a disposable lab only, this patch skips verification of the kubelet certificate:
 
 ```bash
 k patch deployment metrics-server -n kube-system --type='json' -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
@@ -289,7 +290,13 @@ k get po -o custom-columns=NAME:.metadata.name,STATUS:.status.phase,NODE:.spec.n
 Extract specific fields with jsonpath:
 
 ```bash
-k get po -o jsonpath='{.items[*].metadata.name}'
+k get po -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'
+```
+
+The same thing can be done more easily with custom columns:
+
+```bash
+k get po -o custom-columns=NAME:.metadata.name --no-headers
 ```
 
 Get pod names and their container images:
@@ -327,7 +334,8 @@ Look for these important sections:
 - **StrategyType**: Deployment strategy (RollingUpdate, Recreate)
 - **Pod Template**: Container specifications
 - **Conditions**: Deployment health status
-- **Events**: Recent operations
+
+> Note: Kubernetes v1.36+ For performance reasons, `kubectl describe` no longer automatically displays events when you query multiple resources or use a prefix-based search. Use `k events --for=<ResourceKind>/<ResourceName>`. See [PR #137145](https://github.com/kubernetes/kubernetes/pull/137145)
 
 **Describe a pod:**
 
@@ -343,7 +351,6 @@ Key sections to examine:
 - **Controlled By**: Parent resource (ReplicaSet, DaemonSet, etc.)
 - **Containers**: State, image, ports, resource limits/requests
 - **Conditions**: PodScheduled, Initialized, ContainersReady, Ready
-- **Events**: Chronological list of operations
 
 **Describe a service:**
 
@@ -411,10 +418,11 @@ Check the pods:
 k get po -l app=problematic-app
 ```
 
-You'll see `ImagePullBackOff` or `ErrImagePull` status. Describe a failing pod:
+You'll see `ImagePullBackOff` or `ErrImagePull` status. List events for one failing Pod by its full name:
 
 ```bash
-k describe pod -l app=problematic-app | grep -A 10 Events
+POD_NAME=$(k get po -l app=problematic-app -o jsonpath='{.items[0].metadata.name}')
+k events --for "pod/$POD_NAME"
 ```
 
 The events clearly show "Failed to pull image" and the specific error, making troubleshooting straightforward.
@@ -432,13 +440,19 @@ Events provide a timeline of what's happening in your cluster. They're invaluabl
 **View all events in the current namespace:**
 
 ```bash
-k get events
+k events
 ```
 
 **Sort events by timestamp (most recent first):**
 
 ```bash
 k get events --sort-by='.lastTimestamp'
+```
+
+**Filter events by specific resource kind/name:**
+
+```bash
+k events --for=<Kind>/<Name>
 ```
 
 **Filter events by object type:**
@@ -464,7 +478,7 @@ k get events --field-selector type=Normal
 **Watch events in real-time:**
 
 ```bash
-k get events --watch
+k events --watch
 ```
 
 In another terminal, perform some operations:
@@ -632,8 +646,15 @@ metadata:
     app: resource-demo
     load: high-memory
 spec:
+  volumes:
+    - name: data
+      emptyDir:
+        medium: Memory
   containers:
     - name: app
+      volumeMounts:
+        - name: data
+          mountPath: /tmp
       image: busybox:1.36
       command:
         - sh
@@ -684,7 +705,7 @@ Apply the manifest:
 k apply -f manifests/04-resource-demo.yaml
 ```
 
-Wait for all pods to be running:
+Check that all four Pods are running. Metrics can take another minute to appear. If any Pods are missing from `k top po`, retry after the next collection cycle.
 
 ```bash
 k get po -l app=resource-demo
@@ -744,7 +765,7 @@ printf "%-30s %-12s %-12s %-15s %-15s %-15s %-15s\n" \
   "----------------------------" "----------" "----------" \
   "------------" "------------" "----------" "----------"
 
-k get po -l app=resource-demo --no-headers | while read pod cpu mem; do
+k top po -l app=resource-demo --no-headers | while read pod cpu mem; do
 
   req_cpu=$(k get po "$pod" -o jsonpath='{.spec.containers[0].resources.requests.cpu}')
   req_mem=$(k get po "$pod" -o jsonpath='{.spec.containers[0].resources.requests.memory}')
@@ -763,10 +784,10 @@ It will output something like:
 === Resource Usage vs Requests/Limits ===
 POD                            CPU_USED     MEM_USED     CPU_REQUEST     MEM_REQUEST     CPU_LIMIT       MEM_LIMIT
 ----------------------------   ----------   ----------   ------------    ------------    ----------      ----------
-balanced-load                  1/1          Running   0     6m51s 50m             64Mi            100m            128Mi
-cpu-intensive                  1/1          Running   0     6m51s 100m            32Mi            200m            64Mi
-idle-pod                       1/1          Running   0     6m51s 25m             32Mi            50m             64Mi
-memory-intensive               1/1          Running   0     3m17s 25m             64Mi            50m             128Mi
+balanced-load                  0m           23Mi         50m             64Mi            100m            128Mi
+cpu-intensive                  200m         3Mi          100m            32Mi            200m            64Mi
+idle-pod                       1m           0Mi          25m             32Mi            50m             64Mi
+memory-intensive               1m           100Mi        25m             64Mi            50m             128Mi
 ```
 
 This helps identify potential issues, like pods approaching their limits (OOM or throttling) or being over/under-provisioned.
@@ -774,7 +795,7 @@ This helps identify potential issues, like pods approaching their limits (OOM or
 **Monitor over time:**
 
 ```bash
-watch -n 2 'kubectl get po -l app=resource-demo'
+watch -n 2 'kubectl top po -l app=resource-demo'
 ```
 
 Press Ctrl+C to stop watching.
@@ -797,10 +818,10 @@ In the next article, we will dive into container logs analysis and debugging tec
 To clean up all resources created in this lab:
 
 ```bash
-k delete -f manifests/
+k delete -f manifests/ --ignore-not-found
 ```
 
-If you enabled metrics-server on Minikube specifically for this lab, you can disable it:
+If you installed Metrics Server solely for this lab, delete it with `k delete -f <saved-components.yaml>` using the same manifest you installed. If you enabled the Minikube addon, disable it instead:
 
 ```bash
 minikube addons disable metrics-server
