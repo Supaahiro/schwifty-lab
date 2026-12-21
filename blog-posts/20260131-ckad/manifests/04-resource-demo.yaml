@@ -52,14 +52,21 @@ metadata:
     app: resource-demo
     load: high-memory
 spec:
+  volumes:
+    - name: data
+      emptyDir:
+        medium: Memory
   containers:
     - name: app
+      volumeMounts:
+        - name: data
+          mountPath: /tmp
       image: busybox:1.36
       command:
         - sh
         - -c
         - |
-          dd if=/dev/zero of=/tmp/data bs=1M count=50
+          dd if=/dev/zero of=/tmp/data bs=2M count=50
           while true; do sleep 10; done
       resources:
         limits:
