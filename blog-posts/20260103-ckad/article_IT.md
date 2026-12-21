@@ -222,8 +222,8 @@ k apply -k overlays/production/
 Verifichiamo che le risorse siano state create correttamente:
 
 ```bash
-k get deploy, svc, po -n staging
-k get deploy, svc, po -n production
+k get deploy,svc,po -n staging
+k get deploy,svc,po -n production
 ```
 
 È possibile generare i manifesti finali senza applicarli:
