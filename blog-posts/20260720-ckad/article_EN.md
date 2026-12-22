@@ -372,8 +372,17 @@ If you're using Docker Desktop's built-in Kubernetes, skip this step entirely �
 On a bare kubeadm cluster with no `kind`/`minikube` around to do this for you — including the KillerCoda Playground from the Prerequisites — the kubelet talks to containerd directly, which has its own image store completely separate from Docker's. `docker image ls` showing your build doesn't mean containerd can see it, and the kubelet will try (and fail) to pull `flightbooking-operator:local` from Docker Hub instead. Import it into containerd's `k8s.io` namespace by hand:
 
 ```bash
-docker save flightbooking-operator:local | ctr -n k8s.io images import -
+for node in $(kubectl get nodes -o jsonpath='{.items[*].metadata.name}'); do
+  echo "==> $node"
+  if [ "$node" = "$(hostname)" ]; then
+    docker save flightbooking-operator:local | ctr -n k8s.io images import -
+  else
+    docker save flightbooking-operator:local | ssh "$node" 'ctr -n k8s.io images import -'
+  fi
+done
 ```
+
+> Note: In clusters with multiple nodes, we need to load the image into every node's container runtime. The `ssh` command assumes passwordless SSH access to each node; adjust as necessary for your environment.
 
 Kubernetes will pick it up on the kubelet's normal retry/backoff — no need to delete the Pod.
 
