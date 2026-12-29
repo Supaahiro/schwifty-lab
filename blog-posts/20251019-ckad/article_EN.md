@@ -50,6 +50,8 @@ Services and Networking
 - [Provide and troubleshoot access to applications via services](https://supaahiro.github.io/schwifty-lab/blog-posts/20261018-ckad/article_EN.html)
 - [Use Ingress rules to expose applications](https://supaahiro.github.io/schwifty-lab/blog-posts/20261019-ckad/article_EN.html)
 
+**Series finale** — [I Passed! What I’d Do Again and What I’d Change](https://supaahiro.github.io/schwifty-lab/blog-posts/20261229-ckad/article_EN.html) · [Italian version](https://supaahiro.github.io/schwifty-lab/blog-posts/20261229-ckad/article_IT.html)
+
 I know there are a lot of topics, but we'll address them one by one with practical examples.
 
 For now, in this lesson, we'll cover some key concepts. In the next ones, we will prepare the environment needed for our playground experiments.
